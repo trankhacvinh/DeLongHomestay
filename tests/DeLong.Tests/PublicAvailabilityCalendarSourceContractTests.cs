@@ -179,6 +179,8 @@ public sealed class PublicAvailabilityCalendarSourceContractTests
         Assert.Contains("const embeddedPage = document.body.classList.contains('public-embedded-page');", api, StringComparison.Ordinal);
         Assert.Contains("addStyle('data-booking-core-v2'", api, StringComparison.Ordinal);
         Assert.Contains("addScript('data-public-booking-core-v2'", api, StringComparison.Ordinal);
+        var embedStyles = ReadRepositoryFile("src/DeLong.Web/wwwroot/css/booking-embed.css");
+        Assert.Contains("html body.public-body.public-embedded-page .public-main .public-booking-section{padding:10px}", embedStyles, StringComparison.Ordinal);
     }
 
     private static string ReadRepositoryFile(string relativePath)

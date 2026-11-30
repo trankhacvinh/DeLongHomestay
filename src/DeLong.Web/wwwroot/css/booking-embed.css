@@ -292,3 +292,8 @@
 /* The embedded form has no site/editor header to reserve space for. */
 body.public-embedded-page{padding-top:0!important;margin-top:0!important}
 .public-embedded-page #main-content{padding-top:0!important;min-height:0}
+
+/* public-lux.css pads every section (html body.public-body .public-main .public-section{padding-block:56-120px}),
+   which left an empty band above the embedded form; the form keeps its own spacing. */
+html body.public-body.public-embedded-page .public-main .public-booking-section{padding:10px}
+@media (max-width:560px){html body.public-body.public-embedded-page .public-main .public-booking-section{padding:8px 0 calc(86px + env(safe-area-inset-bottom))}}
