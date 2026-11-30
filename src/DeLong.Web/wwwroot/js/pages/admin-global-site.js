@@ -39,8 +39,9 @@
         };
     }
     createApp({
-        data() { return { sections: initial.sections || [], properties: initial.properties || [], rooms: initial.rooms || [], sectionTypes, brandingEffective: initial.branding || {}, branding: brandingForm(initial.branding), brandingSaving: false, brandingUploading: '', themeMode: initial.theme?.mode || 'standard', themeSaved: initial.theme?.mode || 'standard', themeSaving: false, customCss: initial.customCode?.css || '', customJs: initial.customCode?.js || '', customCodeSaved: { css: initial.customCode?.css || '', js: initial.customCode?.js || '' }, customCodeSaving: false, resetConfirm: false, resetting: false, palette: ['#5f8a8b', '#7d8f69', '#b5654f', '#6f6a8a', '#b88746', '#8c6a5a'], roomColors: Object.assign({}, initial.theme?.roomColors || {}), roomColorsDirty: false, roomColorsSaving: false, editor: { open: false, mode: 'create', id: null }, form: { type: 'Hero', name: '', variant: 'split', isVisible: true, content: defaultContent('Hero'), itemsText: '' }, saving: false, uploading: false, applyingPreset: false, sortable: null, toast: { show: false, type: 'success', message: '' } }; },
+        data() { return { sections: initial.sections || [], properties: initial.properties || [], rooms: initial.rooms || [], sectionTypes, brandingEffective: initial.branding || {}, branding: brandingForm(initial.branding), brandingSaving: false, brandingUploading: '', themeMode: initial.theme?.mode || 'standard', themeSaved: initial.theme?.mode || 'standard', themeSaving: false, customCss: initial.customCode?.css || '', customJs: initial.customCode?.js || '', customCodeSaved: { css: initial.customCode?.css || '', js: initial.customCode?.js || '' }, customCodeSaving: false, footerHtml: initial.footerHtml || '', footerHtmlSaved: initial.footerHtml || '', footerHtmlSaving: false, resetConfirm: false, resetting: false, palette: ['#5f8a8b', '#7d8f69', '#b5654f', '#6f6a8a', '#b88746', '#8c6a5a'], roomColors: Object.assign({}, initial.theme?.roomColors || {}), roomColorsDirty: false, roomColorsSaving: false, editor: { open: false, mode: 'create', id: null }, form: { type: 'Hero', name: '', variant: 'split', isVisible: true, content: defaultContent('Hero'), itemsText: '' }, saving: false, uploading: false, applyingPreset: false, sortable: null, toast: { show: false, type: 'success', message: '' } }; },
         computed: {
+            footerHtmlDirty() { return this.footerHtml !== this.footerHtmlSaved; },
             customCodeDirty() { return this.customCss !== this.customCodeSaved.css || this.customJs !== this.customCodeSaved.js; },
             brandPreviewLogo() { return this.branding.logoUrl || this.brandingEffective.logoUrl || ''; },
             brandPreviewName() { return this.branding.siteName || this.brandingEffective.siteName || 'Cơ sở lưu trú'; },
@@ -68,6 +69,16 @@
             removeFaqItem(index) { this.form.content.items.splice(index, 1); if (!this.form.content.items.length) this.form.content.items.push({ question: '', answer: '' }); },
             moveFaqItem(index, offset) { const items = this.form.content.items; const target = index + offset; if (target < 0 || target >= items.length) return; const [item] = items.splice(index, 1); items.splice(target, 0, item); },
             mountSortable() { if (!window.Sortable) return; if (this.sortable) this.sortable.destroy(); const el = document.getElementById('global-section-list'); if (!el) return; this.sortable = Sortable.create(el, { animation: 160, handle: '.home-drag-handle', ghostClass: 'dragging', onEnd: async e => { if (e.oldIndex === e.newIndex) return; const moved = this.sections.splice(e.oldIndex, 1)[0]; this.sections.splice(e.newIndex, 0, moved); try { await DeLongApi.put('/api/admin/site/global/sections/reorder', { ids: this.sections.map(x => x.id) }); this.notify('Đã cập nhật thứ tự.'); } catch (err) { this.notify(err.message || 'Không thể đổi thứ tự.', 'error'); } } }); },
+            async saveFooterHtml() {
+                if (this.footerHtmlSaving) return;
+                this.footerHtmlSaving = true;
+                try {
+                    const saved = await DeLongApi.put('/api/admin/site/global/footer-html', { html: this.footerHtml });
+                    this.footerHtml = this.footerHtmlSaved = saved?.html ?? '';
+                    this.notify('Đã lưu chân trang.');
+                } catch (err) { this.notify(err.message || 'Không thể lưu chân trang.', 'error'); }
+                finally { this.footerHtmlSaving = false; }
+            },
             async saveCustomCode() {
                 if (this.customCodeSaving) return;
                 this.customCodeSaving = true;

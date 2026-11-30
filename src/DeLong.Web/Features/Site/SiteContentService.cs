@@ -292,6 +292,17 @@ public sealed class SiteContentService(AppDbContext db, PublicPropertyResolver? 
             token: ct);
     }
 
+    /// <summary>Website-wide footer HTML from Admin → Website chung (already sanitised); cached under the public-content tag.</summary>
+    public async Task<string> GetPublicFooterHtmlAsync(CancellationToken ct = default)
+    {
+        if (cache is null) return await PublicThemeStore.ReadFooterHtmlAsync(db, ct);
+        return await cache.GetOrSetAsync<string>(
+            PublicCacheKeys.FooterHtml,
+            async (_, token) => await PublicThemeStore.ReadFooterHtmlAsync(db, token),
+            tags: [PublicCacheKeys.Tag],
+            token: ct);
+    }
+
     public async Task<(SiteSettingsDto? Settings, SiteContentError? Error)> SaveSettingsAsync(
         Guid propertyId,
         SaveSiteSettingsRequest request,

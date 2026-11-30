@@ -35,12 +35,15 @@
     DeLong.Web.Features.Site.Themes.PublicThemeSelection? publicThemeSelection = null;
     // Website-wide CSS/JS (Admin → Website chung): every public page, both theme modes. Empty unless an Admin fills it in.
     var publicCustomCode = DeLong.Web.Features.Site.PublicCustomCodeDto.Empty;
+    // Website-wide footer HTML (Admin → Website chung), already sanitised: e.g. the Bộ Công Thương badge and link.
+    var publicFooterHtml = string.Empty;
     if (!isAdmin)
     {
         publicThemeSelection = DeLong.Web.Features.Site.Themes.PublicThemeSelection.Resolve(
             await SiteContentService.GetPublicThemeAsync(Context.RequestAborted), Context);
         publicThemeStandard = publicThemeSelection.Standard;
         publicCustomCode = await SiteContentService.GetPublicCustomCodeAsync(Context.RequestAborted);
+        publicFooterHtml = await SiteContentService.GetPublicFooterHtmlAsync(Context.RequestAborted);
         var allContacts = await SiteContentService.GetPublicContactsAsync(Context.RequestAborted);
         publicContacts = isGlobalPublic
             ? allContacts
@@ -610,6 +613,10 @@
                 </div>
             }
         </div>
+        @if (!string.IsNullOrWhiteSpace(publicFooterHtml))
+        {
+            <div class="public-container public-footer-custom">@Html.Raw(publicFooterHtml)</div>
+        }
         <div class="public-container public-footer-bottom"><span>© @DateTime.UtcNow.Year @publicSiteName</span><span>Đặt phòng trực tiếp · Giá rõ ràng · Xác nhận bởi nhân viên</span>
         </div>
         <div class="public-footer-wordmark" aria-hidden="true">@publicSiteName.ToUpperInvariant()</div>
