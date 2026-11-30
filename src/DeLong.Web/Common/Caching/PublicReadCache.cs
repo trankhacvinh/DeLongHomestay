@@ -11,6 +11,7 @@ public static class PublicCacheKeys
     public const string PropertyContacts = "public:properties:contacts";
     public const string Theme = "public:site:theme";
     public const string CustomCode = "public:site:custom-code";
+    public const string FooterHtml = "public:site:footer-html";
     public const string GlobalSections = "public:site:global-sections";
     public const string GlobalRooms = "public:rooms:global";
     public const string GlobalGallery = "public:editorial:gallery:global";

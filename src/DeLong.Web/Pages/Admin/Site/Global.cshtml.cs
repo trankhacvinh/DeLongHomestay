@@ -24,11 +24,13 @@ public sealed class GlobalModel(
         var branding = await GlobalSiteBrandingStore.ResolveAsync(db, siteContentService, activeProperties, ct);
         var theme = await PublicThemeStore.ReadAsync(db, ct);
         var customCode = await PublicThemeStore.ReadCustomCodeAsync(db, ct);
+        var footerHtml = await PublicThemeStore.ReadFooterHtmlAsync(db, ct);
         PageDataJson = JsonSerializer.Serialize(new
         {
             branding,
             theme,
             customCode = new { css = customCode.Css, js = customCode.Js },
+            footerHtml,
             sections = site.Sections.Where(x =>
                 x.Type != PublicThemeStore.MetadataSectionType &&
                 x.Type != GlobalSiteBrandingStore.MetadataSectionType &&

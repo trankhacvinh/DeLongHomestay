@@ -72,8 +72,14 @@ public sealed class SavePublicCustomCodeRequest
     public string? Js { get; init; }
 }
 
+public sealed class SavePublicFooterHtmlRequest
+{
+    public string? Html { get; init; }
+}
+
 public static class PublicThemeStore
 {
+    public const int MaxFooterHtmlLength = 20_000;
     public const int MaxCustomCssLength = 100_000;
     public const int MaxCustomJsLength = 100_000;
     public const string MetadataSectionType = "__PublicTheme";
@@ -92,6 +98,7 @@ public static class PublicThemeStore
         public Dictionary<string, string>? RoomColors { get; set; }
         public string? CustomCss { get; set; }
         public string? CustomJs { get; set; }
+        public string? FooterHtml { get; set; }
         public string? ThemeKey { get; set; }
         public Dictionary<string, string>? Palettes { get; set; }
         public Dictionary<string, List<ThemeLayoutItem>>? Layouts { get; set; }
@@ -173,6 +180,21 @@ public static class PublicThemeStore
         payload.CustomJs = request.Js?.Trim() ?? string.Empty;
         await WriteAsync(db, payload, ct);
         return ToCustomCode(payload);
+    }
+
+    /// <summary>
+    /// Website-wide footer HTML (Admin → Website chung), shown above the copyright line on every public page in every
+    /// theme. Sanitised on save and again on read, so stored markup can never carry script into public pages.
+    /// </summary>
+    public static async Task<string> ReadFooterHtmlAsync(AppDbContext db, CancellationToken ct = default) =>
+        Common.Security.RichTextSanitizer.SanitizeFooter((await ReadPayloadAsync(db, ct)).FooterHtml ?? string.Empty);
+
+    public static async Task<string> SaveFooterHtmlAsync(AppDbContext db, SavePublicFooterHtmlRequest request, CancellationToken ct = default)
+    {
+        var payload = await ReadPayloadAsync(db, ct);
+        payload.FooterHtml = Common.Security.RichTextSanitizer.SanitizeFooter(request.Html ?? string.Empty);
+        await WriteAsync(db, payload, ct);
+        return payload.FooterHtml;
     }
 
     private static PublicCustomCodeDto ToCustomCode(Payload payload)

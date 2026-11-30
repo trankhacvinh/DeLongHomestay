@@ -38,6 +38,16 @@
         </div>
     </section>
 
+    <section class="panel global-branding-panel global-footer-html-panel">
+        <div class="global-branding-head"><div><span class="page-eyebrow">Chân trang (HTML)</span><h2>Nội dung thêm ở cuối mọi trang</h2><p>Hiện ngay trên dòng bản quyền ở mọi trang khách, mọi giao diện. Dùng để chèn ảnh và link xác nhận của Bộ Công Thương, giấy phép kinh doanh hoặc thông tin pháp lý. Cho phép ảnh, link và định dạng đơn giản; script và mã sự kiện sẽ tự bị loại bỏ khi lưu. Để trống thì không hiện gì.</p></div></div>
+        <div class="site-section-card">
+            <textarea class="code-editor" v-model="footerHtml" spellcheck="false" aria-label="HTML chân trang" rows="6" placeholder="&lt;a href=&quot;http://online.gov.vn/Home/WebDetails/...&quot; target=&quot;_blank&quot;&gt;&lt;img src=&quot;http://online.gov.vn/Content/EndUser/LogoCCDVSaleNoti/logoSaleNoti.png&quot; alt=&quot;Đã thông báo Bộ Công Thương&quot; width=&quot;150&quot;&gt;&lt;/a&gt;"></textarea>
+            <small class="site-code-hint">Dán nguyên đoạn mã Bộ Công Thương gửi cho bạn. Có thể thêm <code>width="150"</code> vào thẻ <code>img</code> để chỉnh kích thước.</small>
+            <div class="global-footer-html-preview" v-if="footerHtmlSaved"><small>Xem trước (bản đã lưu):</small><div v-html="footerHtmlSaved"></div></div>
+        </div>
+        <div class="global-branding-actions"><button class="btn btn-primary" type="button" v-bind:disabled="footerHtmlSaving || !footerHtmlDirty" v-on:click="saveFooterHtml">{{ footerHtmlSaving ? 'Đang lưu…' : 'Lưu chân trang' }}</button></div>
+    </section>
+
     <section class="panel global-branding-panel global-custom-code-panel">
         <div class="global-branding-head"><div><span class="page-eyebrow">CSS/JS toàn website</span><h2>Giao diện riêng cho website này</h2><p>Chạy trên mọi trang khách: trang chủ, đặt phòng, tra cứu, chính sách và trang của từng cơ sở, ở cả hai chế độ giao diện. Được tải sau toàn bộ CSS hệ thống. Để trống thì website giữ nguyên giao diện có sẵn.</p></div></div>
         <div class="site-code-grid">

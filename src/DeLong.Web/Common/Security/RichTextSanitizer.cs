@@ -29,4 +29,29 @@ public static class RichTextSanitizer
         }
         return document.Body?.InnerHtml ?? string.Empty;
     }
+
+    /// <summary>
+    /// Footer HTML from Admin → Website chung (e.g. the Bộ Công Thương registration badge): images, links and simple
+    /// formatting survive, scripts and event handlers do not. Links opening a new tab get <c>rel="noopener"</c>.
+    /// </summary>
+    public static string SanitizeFooter(string html)
+    {
+        if (string.IsNullOrWhiteSpace(html)) return string.Empty;
+        var sanitizer = new HtmlSanitizer();
+        foreach (var attribute in new[] { "class", "target", "rel", "loading" })
+            sanitizer.AllowedAttributes.Add(attribute);
+        sanitizer.AllowedSchemes.Add("tel");
+        var document = new HtmlParser().ParseDocument(sanitizer.Sanitize(html));
+        foreach (var link in document.QuerySelectorAll("a[target]"))
+        {
+            if (!string.Equals(link.GetAttribute("target"), "_blank", StringComparison.OrdinalIgnoreCase))
+            {
+                link.RemoveAttribute("target");
+                continue;
+            }
+            link.SetAttribute("target", "_blank");
+            link.SetAttribute("rel", "noopener");
+        }
+        return document.Body?.InnerHtml.Trim() ?? string.Empty;
+    }
 }

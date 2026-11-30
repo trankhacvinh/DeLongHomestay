@@ -194,6 +194,20 @@ public static class SiteContentEndpoints
             return Results.Ok(await PublicThemeStore.SaveAsync(db, request, ct));
         }).AddEndpointFilter<ApiAntiforgeryFilter>();
 
+        // Website-wide footer HTML (e.g. the Bộ Công Thương badge). Sanitised: images and links stay, scripts are removed.
+        global.MapGet("/footer-html", async (AppDbContext db, CancellationToken ct) =>
+            Results.Ok(new { html = await PublicThemeStore.ReadFooterHtmlAsync(db, ct) }));
+
+        global.MapPut("/footer-html", async (
+            SavePublicFooterHtmlRequest request,
+            AppDbContext db,
+            CancellationToken ct) =>
+        {
+            if ((request.Html?.Length ?? 0) > PublicThemeStore.MaxFooterHtmlLength)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["html"] = ["HTML chân trang tối đa 20.000 ký tự."] });
+            return Results.Ok(new { html = await PublicThemeStore.SaveFooterHtmlAsync(db, request, ct) });
+        }).AddEndpointFilter<ApiAntiforgeryFilter>();
+
         // Website-wide CSS/JS runs on every public page, so only Admin may read or change it (same rule as property custom JS).
         global.MapGet("/custom-code", async (AppDbContext db, CancellationToken ct) =>
             Results.Ok(await PublicThemeStore.ReadCustomCodeAsync(db, ct)))

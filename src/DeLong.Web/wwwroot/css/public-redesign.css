@@ -503,3 +503,10 @@ body.public-body .public-hero-collage .public-hero-price-sticker{left:43%;right:
     body.public-body .public-hero-collage .public-hero-price-sticker{left:38%;top:56%}
     .public-hero-collage-label{display:none}
 }
+
+/* Footer HTML from Admin → Website chung (e.g. Bộ Công Thương badge). */
+.public-footer-custom{padding:18px 0;color:inherit;font-size:14px;line-height:1.6}
+.public-footer-custom>*:first-child{margin-top:0}
+.public-footer-custom>*:last-child{margin-bottom:0}
+.public-footer-custom img{display:inline-block;max-width:100%;height:auto;vertical-align:middle}
+.public-footer-custom a{color:inherit}
