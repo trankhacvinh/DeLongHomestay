@@ -60,20 +60,67 @@
         const frame = backdrop.querySelector('[data-booking-modal-frame]');
         const summary = backdrop.querySelector('[data-booking-modal-summary]');
         const loading = backdrop.querySelector('.public-slot-booking-loading');
-        const close = () => {
+        // The form is a whole page in the iframe, so it is loaded ahead while the guest is still picking
+        // slots: the modal stays invisible (laid out at its real size) until "Đặt phòng" is pressed.
+        const prewarmDelayMs = 700;
+        const prewarmMaxAgeMs = 3 * 60 * 1000;
+        let frameUrl = '';
+        let frameLoadedAt = 0;
+        let prewarmTimer = 0;
+        const isOpen = () => !backdrop.hidden && !backdrop.classList.contains('is-prewarming');
+        const loadFrame = url => {
+            frameUrl = url;
+            frameLoadedAt = 0;
+            frame.src = url;
+        };
+        const reset = () => {
             backdrop.hidden = true;
-            document.body.classList.remove('public-booking-modal-open');
+            backdrop.classList.remove('is-prewarming');
             frame.removeAttribute('src');
+            frameUrl = '';
+            frameLoadedAt = 0;
+        };
+        const close = () => {
+            clearTimeout(prewarmTimer);
+            reset();
+            document.body.classList.remove('public-booking-modal-open');
         };
         backdrop.querySelector('[data-booking-modal-close]').addEventListener('click', close);
-        frame.addEventListener('load', () => { loading.hidden = true; });
+        frame.addEventListener('load', () => {
+            if (!frame.getAttribute('src')) return;
+            frameLoadedAt = Date.now();
+            loading.hidden = true;
+        });
+        const saveData = () => navigator.connection?.saveData === true;
         return {
+            prewarm(url) {
+                clearTimeout(prewarmTimer);
+                if (isOpen() || saveData()) return;
+                if (!url) {
+                    // Selection cleared: drop the prepared form so it never shows stale slots.
+                    if (frameUrl) reset();
+                    return;
+                }
+                prewarmTimer = setTimeout(() => {
+                    if (isOpen() || url === frameUrl) return;
+                    loading.hidden = false;
+                    backdrop.classList.add('is-prewarming');
+                    backdrop.hidden = false;
+                    loadFrame(url);
+                }, prewarmDelayMs);
+            },
             open(url, text) {
+                clearTimeout(prewarmTimer);
                 summary.textContent = text;
-                loading.hidden = false;
+                const ready = url === frameUrl && (!frameLoadedAt || Date.now() - frameLoadedAt < prewarmMaxAgeMs);
+                backdrop.classList.remove('is-prewarming');
                 backdrop.hidden = false;
                 document.body.classList.add('public-booking-modal-open');
-                frame.src = url;
+                if (ready) loading.hidden = frameLoadedAt > 0;
+                else {
+                    loading.hidden = false;
+                    loadFrame(url);
+                }
                 backdrop.querySelector('[data-booking-modal-close]').focus();
             }
         };
@@ -293,12 +340,13 @@
             if (!state.selected.length) state.selectedRoomId = null;
             selectionBar.hidden = currentRoom()?.isBookingLocked || state.selected.length === 0;
             hint.hidden = !state.multi || state.selected.length > 0;
-            if (currentRoom()?.isBookingLocked || !state.selected.length) return;
+            if (currentRoom()?.isBookingLocked || !state.selected.length) { bookingModal.prewarm(null); return; }
             const window = selectedTimeWindow();
             const room = currentRoom();
             selectionLabel.textContent = `${state.multi && room ? `${room.name} · ` : ''}${selectionSummary()}`;
             selectionTotal.textContent = money(estimatedTotal());
             selectionBar.classList.toggle('is-adjusted', window?.adjusted === true);
+            bookingModal.prewarm(bookingUrl(room));
         }
         function beginSelection(day) {
             const room = roomById(day.roomId);

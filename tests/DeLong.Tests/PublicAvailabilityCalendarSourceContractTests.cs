@@ -153,6 +153,36 @@ public sealed class PublicAvailabilityCalendarSourceContractTests
         Assert.Contains("this.bookingConflictMessage = message", script, StringComparison.Ordinal);
     }
 
+    [Fact]
+    [Trait("Category", "Unit")]
+    public void Booking_form_is_prepared_while_the_guest_picks_slots_and_the_embed_page_stays_lean()
+    {
+        var source = ReadRepositoryFile("src/DeLong.Web/wwwroot/js/pages/public-availability-calendar.js");
+        var styles = ReadRepositoryFile("src/DeLong.Web/wwwroot/css/public-availability-calendar.css");
+        var layout = ReadRepositoryFile("src/DeLong.Web/Pages/Shared/_Layout.cshtml").Replace("\r\n", "\n");
+        var api = ReadRepositoryFile("src/DeLong.Web/wwwroot/js/core/api.js");
+
+        // The iframe starts loading the selected slots before "Đặt phòng" is pressed, invisibly.
+        Assert.Contains("bookingModal.prewarm(bookingUrl(room))", source, StringComparison.Ordinal);
+        Assert.Contains("bookingModal.prewarm(null)", source, StringComparison.Ordinal);
+        Assert.Contains("backdrop.classList.add('is-prewarming')", source, StringComparison.Ordinal);
+        Assert.Contains("const ready = url === frameUrl", source, StringComparison.Ordinal);
+        Assert.Contains("navigator.connection?.saveData", source, StringComparison.Ordinal);
+        Assert.Contains(".public-slot-booking-backdrop.is-prewarming{visibility:hidden;pointer-events:none}", styles, StringComparison.Ordinal);
+
+        // The embedded form skips the website header/footer, AI chat, FAQ, theme scripts and the editor.
+        Assert.Contains("var isEmbeddedBooking = !isAdmin", layout, StringComparison.Ordinal);
+        Assert.Contains("    if (!isEmbeddedBooking)\n    {\n    <header class=\"public-site-header\">", layout, StringComparison.Ordinal);
+        Assert.Contains("    if (!isEmbeddedBooking)\n    {\n    <footer class=\"public-hospitality-footer\">", layout, StringComparison.Ordinal);
+        Assert.Contains("canManageSite && !isPaymentPage && !isEmbeddedBooking ? \" public-editor-enabled\"", layout, StringComparison.Ordinal);
+        Assert.Contains("@if (publicThemeSelection is { } themeJs && !isEmbeddedBooking)", layout, StringComparison.Ordinal);
+        Assert.Contains("const embeddedPage = document.body.classList.contains('public-embedded-page');", api, StringComparison.Ordinal);
+        Assert.Contains("addStyle('data-booking-core-v2'", api, StringComparison.Ordinal);
+        Assert.Contains("addScript('data-public-booking-core-v2'", api, StringComparison.Ordinal);
+        var embedStyles = ReadRepositoryFile("src/DeLong.Web/wwwroot/css/booking-embed.css");
+        Assert.Contains("html body.public-body.public-embedded-page .public-main .public-booking-section{padding:10px}", embedStyles, StringComparison.Ordinal);
+    }
+
     private static string ReadRepositoryFile(string relativePath)
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);

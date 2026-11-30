@@ -157,18 +157,25 @@
         function addStyle(marker, href) { appendStyle(marker, href); }
         function addScript(marker, src) { appendScript(marker, src); }
 
-        addStyle('data-public-row-responsive', '/css/public-row-responsive.css?v=20260817-1');
-        addStyle('data-public-row-templates', '/css/public-row-templates.css?v=20260817-1');
-        addStyle('data-public-row-advanced-elements', '/css/public-row-advanced-elements.css?v=20260818-1');
-        addStyle('data-public-custom-pages', '/css/public-custom-pages.css?v=20260818-1');
+        // The booking form inside the calendar modal (body.public-embedded-page) has no header, footer or
+        // custom page rows, so it skips their styles/runtimes and the site-shell API call they make.
+        const embeddedPage = document.body.classList.contains('public-embedded-page');
+        if (!embeddedPage) {
+            addStyle('data-public-row-responsive', '/css/public-row-responsive.css?v=20260817-1');
+            addStyle('data-public-row-templates', '/css/public-row-templates.css?v=20260817-1');
+            addStyle('data-public-row-advanced-elements', '/css/public-row-advanced-elements.css?v=20260818-1');
+            addStyle('data-public-custom-pages', '/css/public-custom-pages.css?v=20260818-1');
+        }
         addStyle('data-booking-core-v2', '/css/booking-core-v2.css?v=20260820-6');
 
         // Standard theme (body.dl-theme-standard): the built-in design wins, so the header/footer designer
         // colours/rows and the per-element font-size runtime are not applied. Navigation labels still are.
         const standardTheme = document.body.classList.contains('dl-theme-standard');
-        addScript('data-public-shell-runtime', '/js/pages/public-shell-runtime.js?v=20261116-1');
-        if (!standardTheme) addScript('data-public-shell-designer-runtime', '/js/pages/public-shell-designer-runtime.js?v=20260818-1');
-        addScript('data-public-row-advanced-runtime', '/js/pages/public-row-advanced-runtime.js?v=20260818-1');
+        if (!embeddedPage) {
+            addScript('data-public-shell-runtime', '/js/pages/public-shell-runtime.js?v=20261116-1');
+            if (!standardTheme) addScript('data-public-shell-designer-runtime', '/js/pages/public-shell-designer-runtime.js?v=20260818-1');
+            addScript('data-public-row-advanced-runtime', '/js/pages/public-row-advanced-runtime.js?v=20260818-1');
+        }
         if (!standardTheme) addScript('data-public-visual-typography-runtime', '/js/pages/public-visual-typography-runtime.js?v=20260818-1');
 
         if (document.body.classList.contains('public-editor-enabled')) {
