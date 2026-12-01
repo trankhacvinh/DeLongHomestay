@@ -27,7 +27,7 @@ public sealed class IndexModel(
     public bool RequiresPropertySelection { get; private set; }
     public IReadOnlyList<PublicPropertyCardDto> Properties { get; private set; } = [];
 
-    public async Task<IActionResult> OnGetAsync(string? siteSlug, string? site, string? date, string? room, Guid? rate, string? slots, string? voucher, string? embed, DateTime? effectiveCheckIn, DateTime? effectiveCheckOut, string? scheduleNote, CancellationToken cancellationToken)
+    public async Task<IActionResult> OnGetAsync(string? siteSlug, string? site, string? date, string? room, Guid? rate, string? slots, string? voucher, string? embed, DateTime? effectiveCheckIn, DateTime? effectiveCheckOut, string? scheduleNote, DateTime? checkInAt, DateTime? checkOutAt, decimal? stayFee, CancellationToken cancellationToken)
     {
         var isEmbedded = string.Equals(embed, "1", StringComparison.OrdinalIgnoreCase)
                          || string.Equals(embed, "true", StringComparison.OrdinalIgnoreCase);
@@ -150,6 +150,19 @@ public sealed class IndexModel(
             }
         }
 
+        // Early check-in / late checkout picked on the calendar. Display only: the server re-checks
+        // the times and prices the extra time again when the booking is submitted.
+        object? stayExtension = null;
+        if (initialSlots.Count > 0 && checkInAt.HasValue && checkOutAt.HasValue && checkOutAt > checkInAt)
+        {
+            var checkInUtc = checkInAt.Value.Kind == DateTimeKind.Local ? checkInAt.Value.ToUniversalTime() : DateTime.SpecifyKind(checkInAt.Value, DateTimeKind.Utc);
+            var checkOutUtc = checkOutAt.Value.Kind == DateTimeKind.Local ? checkOutAt.Value.ToUniversalTime() : DateTime.SpecifyKind(checkOutAt.Value, DateTimeKind.Utc);
+            stayExtension = new { checkInUtc, checkOutUtc, fee = Math.Clamp(stayFee ?? 0, 0, 100_000_000m) };
+            effectiveCheckIn = checkInUtc;
+            effectiveCheckOut = checkOutUtc;
+            scheduleNote = null;
+        }
+
         PageDataJson = JsonSerializer.Serialize(new
         {
             propertyName = catalog.PropertyName,
@@ -168,6 +181,7 @@ public sealed class IndexModel(
             effectiveCheckOut,
             scheduleNote = string.IsNullOrWhiteSpace(scheduleNote) ? null : scheduleNote.Trim(),
             embeddedPricingTotal,
+            stayExtension,
             bookingPolicy,
             properties = Properties.Select(x => new
             {

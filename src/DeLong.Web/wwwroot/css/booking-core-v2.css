@@ -83,3 +83,6 @@
 /* Email and guest count are stacked, so the empty spacer under email only adds a gap. */
 .booking-v2-fields .booking-email-field>small{display:none}
 .booking-account-panel button.booking-account-skip{grid-column:1/-1;justify-self:center;width:auto!important;min-height:34px;padding:0 8px;border-color:transparent;background:transparent;color:#5b7470;font-weight:700;text-decoration:underline;text-underline-offset:3px}.booking-account-panel button.booking-account-skip:hover:not(:disabled){background:transparent;color:#17666a}.booking-account-submit-note{grid-column:1/-1;margin:0}
+
+.stay-extension-rooms{display:grid;gap:0;border:1px solid #dce5e3;border-radius:12px;overflow:hidden}.stay-extension-room{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(140px,1fr) minmax(120px,1fr);gap:12px;align-items:center;padding:9px 12px;border-top:1px solid #eef2f1}.stay-extension-room:first-child{border-top:0}.stay-extension-room.is-head{background:#f6faf9;font-size:12px;font-weight:700;color:#5f716e}.stay-extension-room select,.stay-extension-room input{min-height:38px}.stay-extension-settings .booking-policy-settings-actions{align-items:center;gap:12px}
+@media (max-width:640px){.stay-extension-room{grid-template-columns:1fr 1fr}.stay-extension-room strong{grid-column:1/-1}.stay-extension-room.is-head{display:none}}

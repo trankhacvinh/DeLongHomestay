@@ -163,6 +163,7 @@ public static class PublicBookingEndpoints
                     new Dictionary<string, string[]> { ["customerPhone"] = [error.Message] },
                     extensions: new Dictionary<string, object?> { ["code"] = error.Code }),
                 "booking_conflict" => Results.Conflict(new ProblemDetails { Status = 409, Title = "Phòng vừa hết chỗ", Detail = error.Message, Type = "booking_conflict" }),
+                "stay_extension_unavailable" => Results.Conflict(new ProblemDetails { Status = 409, Title = "Giờ nhận sớm/trả muộn vừa thay đổi", Detail = error.Message, Type = "booking_conflict" }),
                 "policy_changed" => Results.Conflict(new ProblemDetails { Status = 409, Title = "Nội quy vừa được cập nhật", Detail = error.Message, Type = "policy_changed" }),
                 "identity_storage_unavailable" => Results.Problem(statusCode: 503, title: "Chưa thể nhận CCCD", detail: error.Message, type: "identity_storage_unavailable"),
                 "voucher_usage_exhausted" or "voucher_customer_limit_reached" => Results.Conflict(new ProblemDetails { Status = 409, Title = "Voucher vừa hết lượt", Detail = error.Message, Type = error.Code }),

@@ -223,6 +223,24 @@ public static class BookingCoreV2Endpoints
             .AddEndpointFilter<PropertyAccessFilter>()
             .WithTags("Booking Policy");
 
+        policyGroup.MapGet("/stay-extension", async (Guid propertyId, AppDbContext db, StoragePaths paths, CancellationToken ct) =>
+        {
+            var settings = await new StayExtensionSettingsStore(paths).GetAsync(propertyId, ct);
+            var rooms = await db.Rooms.AsNoTracking()
+                .Where(x => x.PropertyId == propertyId && x.IsActive)
+                .OrderBy(x => x.SortOrder).ThenBy(x => x.Name)
+                .Select(x => new { x.Id, x.Name, x.IsPublished })
+                .ToListAsync(ct);
+            return Results.Ok(new { settings, rooms });
+        });
+        policyGroup.MapPut("/stay-extension", async (Guid propertyId, UpdateStayExtensionSettingsRequest request, AppDbContext db, StoragePaths paths, CancellationToken ct) =>
+        {
+            var roomIds = (request.Rooms ?? []).Select(x => x.RoomId).Distinct().ToList();
+            if (roomIds.Count > 0 && await db.Rooms.CountAsync(x => x.PropertyId == propertyId && roomIds.Contains(x.Id), ct) != roomIds.Count)
+                return Problem("room_not_found", "Một phòng trong danh sách không thuộc cơ sở này.", StatusCodes.Status400BadRequest);
+            var (settings, error) = await new StayExtensionSettingsStore(paths).SaveAsync(propertyId, request, ct);
+            return error is null ? Results.Ok(settings) : Problem("invalid_stay_extension", error, StatusCodes.Status400BadRequest);
+        }).AddEndpointFilter<ApiAntiforgeryFilter>();
         policyGroup.MapGet("/calendar-layout", async (Guid propertyId, AppDbContext db, CancellationToken ct) =>
         {
             var value = await db.Properties.AsNoTracking().Where(x => x.Id == propertyId)

@@ -10,6 +10,7 @@
     let policy = null;
     let calendarSettings = null;
     let publicCalendarLayout = null;
+    let stayExtension = null;
     let saving = false;
 
     function numberValue(panel, name, fallback) {
@@ -21,6 +22,76 @@
         renderPolicy();
         renderCalendarSettings();
         renderPublicCalendarLayout();
+        renderStayExtension();
+    }
+
+    // Web early check-in / late checkout: default price per 30 minutes plus a per-room override.
+    function renderStayExtension() {
+        const target = root.querySelector('[data-booking-policy-tab]');
+        if (!target || !stayExtension || target.querySelector('[data-stay-extension]')) return;
+        const settings = stayExtension.settings || {};
+        const overrides = new Map((settings.rooms || []).map(x => [String(x.roomId), x]));
+        const panel = document.createElement('section');
+        panel.className = 'panel booking-policy-settings stay-extension-settings';
+        panel.dataset.stayExtension = 'true';
+        const roomRows = (stayExtension.rooms || []).map(room => {
+            const current = overrides.get(String(room.id)) || { mode: 'default', pricePerHalfHour: null };
+            return `<div class="stay-extension-room" data-room-id="${escapeAttribute(room.id)}">
+                <strong>${escapeAttribute(room.name)}${room.isPublished ? '' : ' <small class="muted">(chưa mở web)</small>'}</strong>
+                <select data-room-mode aria-label="Áp dụng cho ${escapeAttribute(room.name)}">
+                    <option value="default"${current.mode === 'default' ? ' selected' : ''}>Theo mặc định</option>
+                    <option value="custom"${current.mode === 'custom' ? ' selected' : ''}>Giá riêng</option>
+                    <option value="off"${current.mode === 'off' ? ' selected' : ''}>Không áp dụng</option>
+                </select>
+                <input data-room-price type="number" min="0" step="1000" inputmode="numeric" placeholder="Giá / 30 phút" aria-label="Giá riêng mỗi 30 phút cho ${escapeAttribute(room.name)}" value="${current.pricePerHalfHour ?? ''}"${current.mode === 'custom' ? '' : ' hidden'} />
+            </div>`;
+        }).join('');
+        panel.innerHTML = `
+            <div class="panel-head"><div><h2>Nhận phòng sớm và trả phòng muộn trên web</h2><p class="small muted">Khi khách trước trả phòng sớm và dọn xong trước giờ khung sau, web cho khách mới nhận sớm. Khi khung sau còn trống một phần, web cho trả muộn. Thời gian ở quá độ dài khung tính phụ thu cố định theo mỗi 30 phút (chưa đủ 30 phút vẫn tính 30 phút).</p></div></div>
+            <div class="panel-body">
+                <div class="booking-policy-settings-grid">
+                    <div class="field"><label>Giá mỗi 30 phút</label><input data-stay-price type="number" min="0" step="1000" inputmode="numeric" value="${Number(settings.pricePerHalfHour ?? 50000)}" /><small>Ví dụ khung 3 tiếng, khách ở 4 tiếng thì thêm 2 × giá này.</small></div>
+                    <div class="field"><label>Cho phép</label>
+                        <label class="check-row"><input type="checkbox" data-stay-early${settings.earlyCheckInEnabled === false ? '' : ' checked'}> Nhận phòng sớm</label>
+                        <label class="check-row"><input type="checkbox" data-stay-late${settings.lateCheckOutEnabled === false ? '' : ' checked'}> Trả phòng muộn</label>
+                    </div>
+                    <div class="field"><label>Giờ dọn phòng</label><small>Vẫn giữ 30 phút dọn phòng giữa hai lượt khách. Booking nhận sớm/trả muộn hiện là giờ linh động, kèm ghi chú phụ thu.</small></div>
+                </div>
+                <div class="stay-extension-rooms">
+                    <div class="stay-extension-room is-head"><span>Phòng</span><span>Áp dụng</span><span>Giá riêng / 30 phút</span></div>
+                    ${roomRows || '<p class="small muted">Chưa có phòng.</p>'}
+                </div>
+                <div class="booking-policy-settings-actions"><span data-stay-result role="status" class="small muted"></span><button class="btn btn-primary" type="button" data-stay-save>Lưu nhận sớm, trả muộn</button></div>
+            </div>`;
+        panel.querySelectorAll('[data-room-mode]').forEach(select => select.addEventListener('change', () => {
+            const input = select.parentElement.querySelector('[data-room-price]');
+            input.hidden = select.value !== 'custom';
+            if (!input.hidden && !input.value) input.value = panel.querySelector('[data-stay-price]').value;
+        }));
+        panel.querySelector('[data-stay-save]').addEventListener('click', async event => {
+            const button = event.currentTarget;
+            const result = panel.querySelector('[data-stay-result]');
+            const rooms = [...panel.querySelectorAll('.stay-extension-room[data-room-id]')].map(row => {
+                const mode = row.querySelector('[data-room-mode]').value;
+                const price = row.querySelector('[data-room-price]').value;
+                return { roomId: row.dataset.roomId, mode, pricePerHalfHour: mode === 'custom' && price !== '' ? Number(price) : null };
+            }).filter(x => x.mode !== 'default');
+            if (rooms.some(x => x.mode === 'custom' && !(x.pricePerHalfHour >= 0))) { result.textContent = 'Nhập giá riêng cho phòng đã chọn "Giá riêng".'; return; }
+            button.disabled = true;
+            result.textContent = 'Đang lưu...';
+            try {
+                const saved = await DeLongApi.put(`/api/admin/properties/${propertyId}/booking-policy/stay-extension`, {
+                    earlyCheckInEnabled: panel.querySelector('[data-stay-early]').checked,
+                    lateCheckOutEnabled: panel.querySelector('[data-stay-late]').checked,
+                    pricePerHalfHour: Number(panel.querySelector('[data-stay-price]').value || 0),
+                    rooms
+                });
+                stayExtension = { ...stayExtension, settings: saved };
+                result.textContent = 'Đã lưu. Lịch đặt phòng trên web dùng cài đặt mới ngay.';
+            } catch (error) { result.textContent = error.message || 'Không thể lưu'; }
+            finally { button.disabled = false; }
+        });
+        target.appendChild(panel);
     }
 
     function renderPublicCalendarLayout() {
@@ -206,5 +277,7 @@
         .catch(() => { });
     DeLongApi.get(`/api/admin/properties/${propertyId}/booking-policy/calendar-layout`)
         .then(value => { publicCalendarLayout = value; render(); }).catch(() => {});
+    DeLongApi.get(`/api/admin/properties/${propertyId}/booking-policy/stay-extension`)
+        .then(value => { stayExtension = value; render(); }).catch(() => {});
     new MutationObserver(render).observe(root, { childList: true, subtree: true });
 })();

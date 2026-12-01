@@ -76,6 +76,7 @@ else
                             <span>{{ embeddedSlotCountText }}</span>
                             <span v-if="embeddedSelectionHasOvernight">Có qua đêm</span>
                             <span v-if="selectedSlots.length > 1">Liên tiếp</span>
+                            <span v-if="stayExtension" class="is-flexible">Giờ linh động{{ stayExtensionFee > 0 ? ' · phụ thu ' + money(stayExtensionFee) : '' }}</span>
                         </div>
                     </div>
                     <p class="public-embedded-selection-note">Giá được tính theo các khung đã chọn và chính sách ưu đãi hiện hành. Muốn đổi phòng hoặc thời gian, hãy đóng cửa sổ này và chọn lại trên lịch.</p>

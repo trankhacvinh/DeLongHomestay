@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using DeLong.Web.Domain.Enums;
 
 namespace DeLong.Web.Features.PublicBooking;
@@ -76,6 +77,10 @@ public sealed class PublicBookingRequest
     public string? IdentityStagingKey { get; init; }
     public IReadOnlyList<string> IdentityStagedSides { get; init; } = [];
     public IReadOnlyList<PublicBookingSlotRequest> Slots { get; init; } = [];
+    // Optional early check-in / late checkout chosen on the web calendar (UTC). The server re-checks
+    // both against the room's schedule and prices the extra time itself.
+    public DateTime? RequestedCheckInUtc { get; init; }
+    public DateTime? RequestedCheckOutUtc { get; init; }
     public string? VoucherCode { get; init; }
     public string? Note { get; init; }
     public string? Website { get; init; }
@@ -101,6 +106,9 @@ public sealed record PublicBookingResult(
     decimal VoucherDiscountAmount = 0,
     decimal? PriceBeforeVoucher = null,
     bool PaymentRequired = true,
-    IReadOnlyList<string>? IdentitySides = null);
+    IReadOnlyList<string>? IdentitySides = null,
+    [property: JsonIgnore] decimal StayExtensionFee = 0,
+    [property: JsonIgnore] string? StayExtensionNote = null,
+    [property: JsonIgnore] bool IsReplay = false);
 
 public sealed record PublicBookingError(string Code, string Message);

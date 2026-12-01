@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DeLong.Web.Features.PublicBooking;
 
-public sealed class PublicBookingService(AppDbContext db, BookingService bookingService, PublicPropertyResolver? resolver = null, PricingService? pricingService = null)
+public sealed class PublicBookingService(AppDbContext db, BookingService bookingService, PublicPropertyResolver? resolver = null, PricingService? pricingService = null, DeLong.Web.Common.Operations.StoragePaths? storagePaths = null)
 {
     private readonly PublicPropertyResolver publicPropertyResolver = resolver ?? new PublicPropertyResolver(db);
     private static readonly BookingStatus[] LockingStatuses = BookingRules.OccupyingStatuses;
@@ -295,29 +295,147 @@ public sealed class PublicBookingService(AppDbContext db, BookingService booking
         if (windowError is not null) return (null, windowError);
         var checkInUtc = bookableWindow!.StartUtc;
         var checkOutUtc = bookableWindow.EndUtc;
+        StayExtension? stayExtension = null;
+        if (request.RequestedCheckInUtc.HasValue || request.RequestedCheckOutUtc.HasValue)
+        {
+            var timedRates = room.Rates.Select(r => (r.StartTime, r.EndTime, Overnight: r.Type == RoomRateType.Overnight || r.IsOvernight)).ToList();
+            var (extension, extensionError) = await ResolveStayExtensionAsync(
+                context.PropertyId, room.Id, timedRates, resolved[0], resolved[^1], bookableWindow,
+                request.RequestedCheckInUtc, request.RequestedCheckOutUtc, context.TimeZone, ct);
+            if (extensionError is not null) return (null, extensionError);
+            if (extension is not null)
+            {
+                stayExtension = extension;
+                checkInUtc = extension.CheckInUtc;
+                checkOutUtc = extension.CheckOutUtc;
+            }
+        }
         if (await bookingService.HasConflictAsync(context.PropertyId, room.Id, checkInUtc, checkOutUtc, null, ct)) return (null, new("booking_conflict", "Phòng vừa được giữ hoặc xác nhận trong khoảng thời gian này. Vui lòng chọn lại."));
         var amount = resolved.Sum(x => x.AppliedAmount);
         var specialSurchargeAmount = resolved.Sum(x => x.SpecialSurchargeAmount);
         var rateLabel = resolved.Count == 1 ? resolved[0].RateName : $"{resolved.Count} khung liên tiếp";
         var segments = resolved
-            .Select(x => new { Slot = x, Start = x.CheckInUtc < checkInUtc ? checkInUtc : x.CheckInUtc, End = x.CheckOutUtc > checkOutUtc ? checkOutUtc : x.CheckOutUtc })
+            .Select((x, index) => new
+            {
+                Slot = x,
+                Start = index == 0 && stayExtension is not null ? checkInUtc : x.CheckInUtc < checkInUtc ? checkInUtc : x.CheckInUtc,
+                End = index == resolved.Count - 1 && stayExtension is not null ? checkOutUtc : x.CheckOutUtc > checkOutUtc ? checkOutUtc : x.CheckOutUtc
+            })
             .Where(x => x.End > x.Start)
             .Select((x, index) => new CreateBookingRateSegmentRequest(
                 x.Slot.RateId, x.Slot.ServiceDate, x.Start, x.End, index, x.Slot.RateName, x.Slot.ListPrice, x.Slot.AppliedAmount, x.Slot.PricingRule,
                 x.Slot.SpecialSurchargeAmount, x.Slot.ComboDiscountPercent, x.Slot.ComboDiscountAmount, x.Slot.DayProfile, x.Slot.SpecialPricingDayId,
                 x.Slot.SpecialDayName, x.Slot.SpecialSurchargePercent)).ToList();
-        var adjustmentNote = checkInUtc != nominalCheckInUtc || checkOutUtc != nominalCheckOutUtc
+        var adjustmentNote = stayExtension is not null ? stayExtension.Note
+            : checkInUtc != nominalCheckInUtc || checkOutUtc != nominalCheckOutUtc
             ? BuildScheduleAdjustmentNote(bookableWindow, context.TimeZone)
             : null;
         var bookingNote = string.Join(Environment.NewLine, new[] { Clean(request.Note), adjustmentNote }.Where(x => !string.IsNullOrWhiteSpace(x)));
-        var (booking, error) = await bookingService.CreateAsync(context.PropertyId, new CreateBookingRequest { RoomId = room.Id, CustomerName = context.Name, CustomerPhone = context.Phone, Type = BookingType.TimeSlot, RoomRateId = resolved.Count == 1 ? resolved[0].RateId : null, RateName = rateLabel, UnitPrice = resolved.Count == 1 ? resolved[0].ListPrice : null, CheckIn = new DateTimeOffset(checkInUtc, TimeSpan.Zero), CheckOut = new DateTimeOffset(checkOutUtc, TimeSpan.Zero), Status = BookingStatus.Held, RoomAmount = amount, SpecialSurchargeAmount = specialSurchargeAmount, Source = "Website", PublicRequestKey = idempotencyKey, Note = bookingNote, RateSegments = segments }, null, ct);
+        var (booking, error) = await bookingService.CreateAsync(context.PropertyId, new CreateBookingRequest { RoomId = room.Id, CustomerName = context.Name, CustomerPhone = context.Phone, Type = BookingType.TimeSlot, RoomRateId = resolved.Count == 1 ? resolved[0].RateId : null, RateName = rateLabel, UnitPrice = resolved.Count == 1 ? resolved[0].ListPrice : null, CheckIn = new DateTimeOffset(checkInUtc, TimeSpan.Zero), CheckOut = new DateTimeOffset(checkOutUtc, TimeSpan.Zero), Status = BookingStatus.Held, RoomAmount = amount, SpecialSurchargeAmount = specialSurchargeAmount, ExtraAmount = stayExtension?.Fee ?? 0, Source = "Website", PublicRequestKey = idempotencyKey, Note = bookingNote, RateSegments = segments }, null, ct);
         if (booking is null && error?.Code == "public_request_retry" && idempotencyKey is not null && db.Database.CurrentTransaction is null)
         {
             db.ChangeTracker.Clear();
             if (await FindIdempotentResultAsync(context.PropertyId, idempotencyKey, ct) is { } idempotentReplay1) return (idempotentReplay1, null);
         }
         if (booking is null) return (null, new(error?.Code ?? "booking_failed", error?.Message ?? "Không thể tạo yêu cầu đặt phòng."));
-        return (new PublicBookingResult(booking.Id, booking.Code, booking.Type, room.Name, rateLabel, null, booking.CheckInUtc, booking.CheckOutUtc, booking.TotalAmount), null);
+        return (new PublicBookingResult(booking.Id, booking.Code, booking.Type, room.Name, rateLabel, null, booking.CheckInUtc, booking.CheckOutUtc, booking.TotalAmount,
+            StayExtensionFee: stayExtension?.Fee ?? 0, StayExtensionNote: stayExtension?.Note), null);
+    }
+
+    private sealed record StayExtension(DateTime CheckInUtc, DateTime CheckOutUtc, decimal Fee, string Note);
+
+    /// <summary>
+    /// Validates an early check-in / late checkout chosen on the web calendar against the same rule the
+    /// calendar uses (StayExtensionPolicy) and prices the extra time. Returns null when the guest kept the slot times.
+    /// </summary>
+    private async Task<(StayExtension? Extension, PublicBookingError? Error)> ResolveStayExtensionAsync(
+        Guid propertyId,
+        Guid roomId,
+        IReadOnlyList<(TimeOnly StartTime, TimeOnly EndTime, bool Overnight)> rates,
+        ResolvedPublicSlot first,
+        ResolvedPublicSlot last,
+        AvailabilityRangeDto bookableWindow,
+        DateTime? requestedCheckIn,
+        DateTime? requestedCheckOut,
+        TimeZoneInfo timeZone,
+        CancellationToken ct)
+    {
+        static DateTime? AsUtc(DateTime? value) => value switch
+        {
+            null => null,
+            { Kind: DateTimeKind.Utc } utc => utc,
+            { Kind: DateTimeKind.Local } local => local.ToUniversalTime(),
+            { } other => DateTime.SpecifyKind(other, DateTimeKind.Utc)
+        };
+        var nominalIn = first.CheckInUtc;
+        var nominalOut = last.CheckOutUtc;
+        var checkIn = AsUtc(requestedCheckIn) ?? nominalIn;
+        var checkOut = AsUtc(requestedCheckOut) ?? nominalOut;
+        if (checkIn == nominalIn && checkOut == nominalOut) return (null, null);
+
+        var invalid = new PublicBookingError("stay_extension_invalid", "Giờ nhận hoặc trả phòng không hợp lệ. Vui lòng đóng cửa sổ và chọn lại.");
+        var unavailable = new PublicBookingError("stay_extension_unavailable", "Giờ nhận sớm hoặc trả muộn bạn chọn vừa hết chỗ. Vui lòng đóng cửa sổ và chọn lại.");
+        if (checkIn.Ticks % TimeSpan.TicksPerMinute != 0 || checkOut.Ticks % TimeSpan.TicksPerMinute != 0) return (null, invalid);
+        if (checkIn > nominalIn || checkOut <= checkIn) return (null, invalid);
+        if (checkOut < nominalOut && (checkIn == nominalIn || checkOut - checkIn < nominalOut - nominalIn))
+            return (null, new("stay_extension_invalid", "Trả phòng sớm chỉ áp dụng khi nhận sớm và vẫn ở đủ thời lượng của khung."));
+        // The selected slots themselves must still be free from start to end.
+        if (bookableWindow.StartUtc != nominalIn || bookableWindow.EndUtc != nominalOut) return (null, unavailable);
+
+        var settings = storagePaths is null
+            ? StayExtensionSettings.Defaults
+            : await new StayExtensionSettingsStore(storagePaths).GetAsync(propertyId, ct);
+        var price = settings.PriceFor(roomId);
+        if (price is null) return (null, unavailable);
+        if (checkIn < nominalIn && !settings.EarlyCheckInEnabled) return (null, unavailable);
+        if (checkOut > nominalOut && !settings.LateCheckOutEnabled) return (null, unavailable);
+
+        AvailabilityRangeDto? Neighbour(DateOnly date, DateTime anchorUtc, bool before)
+        {
+            var windows = rates
+                .Select(r => ToUtcTimeSlotRange(date, r.StartTime, r.EndTime, r.Overnight, timeZone))
+                .OrderBy(x => x.CheckInUtc)
+                .ToList();
+            var index = windows.FindIndex(x => before ? x.CheckInUtc == anchorUtc : x.CheckOutUtc == anchorUtc);
+            var neighbour = before ? index - 1 : index + 1;
+            return index < 0 || neighbour < 0 || neighbour >= windows.Count
+                ? null
+                : new AvailabilityRangeDto(windows[neighbour].CheckInUtc, windows[neighbour].CheckOutUtc);
+        }
+        var previousSlot = checkIn < nominalIn ? Neighbour(first.ServiceDate, nominalIn, true) : null;
+        var nextSlot = checkOut > nominalOut ? Neighbour(last.ServiceDate, nominalOut, false) : null;
+        var from = (previousSlot?.StartUtc ?? checkIn).AddMinutes(-TurnoverMinutes);
+        var to = (nextSlot?.EndUtc ?? checkOut).AddMinutes(TurnoverMinutes);
+        var occupancy = await db.Bookings.AsNoTracking()
+            .Where(x => x.PropertyId == propertyId && x.RoomId == roomId && LockingStatuses.Contains(x.Status) &&
+                        x.CheckInUtc < to.AddMinutes(TurnoverMinutes) && from.AddMinutes(-TurnoverMinutes) < x.CheckOutUtc)
+            .Select(x => new AvailabilityOccupancyInput(
+                x.Id, x.Status, x.CheckInUtc.AddMinutes(-TurnoverMinutes), x.CheckOutUtc.AddMinutes(TurnoverMinutes)))
+            .ToListAsync(ct);
+        occupancy.AddRange(await db.RoomBookingBlocks.AsNoTracking()
+            .Where(x => x.PropertyId == propertyId && x.RoomId == roomId && x.CancelledAtUtc == null && x.StartUtc < to && from < x.EndUtc)
+            .Select(x => new AvailabilityOccupancyInput(x.Id, BookingStatus.Confirmed, x.StartUtc, x.EndUtc))
+            .ToListAsync(ct));
+        var minimum = await db.Properties.AsNoTracking().Where(x => x.Id == propertyId)
+            .Select(x => x.PublicMinimumRemainingMinutes).SingleAsync(ct);
+
+        if (checkIn < nominalIn)
+        {
+            // Allow a request made a few minutes before the calendar refreshed: compare with "now" minus a grace period.
+            var earliest = StayExtensionPolicy.EarliestCheckIn(nominalIn, previousSlot, occupancy, minimum, DateTime.UtcNow.AddMinutes(-StayExtensionPolicy.RoundMinutes));
+            if (earliest is null || checkIn < earliest) return (null, unavailable);
+        }
+        if (checkOut > nominalOut)
+        {
+            var latest = StayExtensionPolicy.LatestCheckOut(nominalOut, nextSlot, occupancy, minimum);
+            if (latest is null || checkOut > latest) return (null, unavailable);
+        }
+        var whole = AvailabilityIntervalProjector.Project(checkIn, checkOut, occupancy);
+        if (whole.Occupied.Count > 0) return (null, unavailable);
+
+        var fee = StayExtensionPolicy.Fee(checkIn, checkOut, nominalOut - nominalIn, price.Value);
+        return (new StayExtension(checkIn, checkOut, fee,
+            StayExtensionPolicy.Describe(checkIn, checkOut, nominalIn, nominalOut, fee, timeZone)), null);
     }
 
     private async Task<(AvailabilityRangeDto? Window, PublicBookingError? Error)> ResolveBookableWindowAsync(
@@ -397,7 +515,9 @@ public sealed class PublicBookingService(AppDbContext db, BookingService booking
             .Select(x => new PublicBookingResult(
                 x.Id, x.Code, x.Type, x.Room.Name, x.RateName ?? string.Empty, x.NightCount,
                 x.CheckInUtc, x.CheckOutUtc, x.RoomAmount + x.SpecialSurchargeAmount + x.ExtraAmount - x.DiscountAmount))
-            .SingleOrDefaultAsync(ct);
+            .SingleOrDefaultAsync(ct) is { } replay
+            ? replay with { IsReplay = true }
+            : null;
     }
 
     private static string? NormalizeIdempotencyKey(string? value)

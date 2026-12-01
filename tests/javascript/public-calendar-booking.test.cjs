@@ -27,3 +27,16 @@ for (const adjusted of [false, true]) {
         assert.equal(url.searchParams.has('scheduleNote'), adjusted);
     });
 }
+
+test('An early check-in choice is passed to the booking form', () => {
+    const state = { selected: [{ date: '2026-12-15', slot: { rateId: 'afternoon' } }] };
+    const extension = { checkInUtc: '2026-12-15T07:30:00Z', checkOutUtc: '2026-12-15T11:30:00Z', fee: 100000 };
+    const schedule = { startUtc: extension.checkInUtc, endUtc: extension.checkOutUtc, adjusted: false, extension };
+    const bookingUrl = createBookingUrl({ location: { origin: 'https://delonghomestay.com' } }, state, () => schedule);
+    const url = new URL(bookingUrl({ bookingUrl: '/booking', code: 'COCO-01' }), 'https://delonghomestay.com');
+    assert.equal(url.searchParams.get('checkInAt'), extension.checkInUtc);
+    assert.equal(url.searchParams.get('checkOutAt'), extension.checkOutUtc);
+    assert.equal(url.searchParams.get('stayFee'), '100000');
+    assert.equal(url.searchParams.get('effectiveCheckIn'), extension.checkInUtc);
+    assert.equal(url.searchParams.has('scheduleNote'), false);
+});
