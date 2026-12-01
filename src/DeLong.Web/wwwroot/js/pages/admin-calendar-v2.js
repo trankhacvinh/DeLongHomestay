@@ -844,23 +844,31 @@
     const modeStorageKey = 'delong.calendar.v2.mode';
     let overview = null;
 
-    function calendarUrl(targetPropertyId, roomId, date) {
+    // The booking dialogs belong to this page's branch. A tap on another branch's room reloads the calendar
+    // in that branch, still on the overview, and the overview re-opens the same cell there (see handOff in
+    // admin-calendar-overview.js), so one tap still ends in the dialog instead of on "Từng phòng".
+    function overviewUrl(targetPropertyId) {
         const url = new URL('/Admin/CalendarV2', window.location.origin);
         url.searchParams.set('propertyId', targetPropertyId);
-        if (roomId) url.searchParams.set('roomId', roomId);
-        if (date) url.searchParams.set('from', addDays(date, -1));
-        url.searchParams.set('view', 'room');
+        url.searchParams.set('view', 'overview');
         return `${url.pathname}${url.search}`;
     }
 
-    function useRoomFromOverview(context) {
-        // Rooms of another branch are opened in that branch's calendar, where booking rights are checked again.
-        if (context.propertyId !== propertyId) {
-            window.location.href = calendarUrl(context.propertyId, context.roomId, context.day?.date);
-            return null;
+    // The Vue app and the room list load in parallel with the overview grid; wait for both briefly.
+    async function appReady() {
+        for (let attempt = 0; attempt < 40; attempt++) {
+            const app = vm();
+            if (app && typeof app.openCreate === 'function' && typeof app.openBooking === 'function') break;
+            await new Promise(resolve => setTimeout(resolve, 150));
         }
+        return !!vm() && await ensureRooms();
+    }
+
+    async function useRoomFromOverview(context) {
+        if (!await appReady()) return null;
         const index = rooms().findIndex(item => item.id === context.roomId);
         if (index < 0) return null;
+        state.pendingRoomId = '';
         state.roomIndex = index;
         return rooms()[index];
     }
@@ -869,16 +877,18 @@
         if (overview || !window.DeLongCalendarOverview) return overview;
         overview = window.DeLongCalendarOverview.create(overviewHost, {
             today,
-            onOpenBooking: context => {
-                if (context.propertyId !== propertyId) { useRoomFromOverview(context); return; }
+            propertyId,
+            handOff: context => { window.location.href = overviewUrl(context.propertyId); },
+            onOpenBooking: async context => {
+                if (!await appReady()) return;
                 openBooking(context.bookingId);
             },
-            onOpenFree: context => {
-                if (!useRoomFromOverview(context)) return;
+            onOpenFree: async context => {
+                if (!await useRoomFromOverview(context)) return;
                 openFreeRange(context.slot, context.range, context.day);
             },
-            onOpenBlock: context => {
-                const room = useRoomFromOverview(context);
+            onOpenBlock: async context => {
+                const room = await useRoomFromOverview(context);
                 if (!room) return;
                 if (root.dataset.canLockRooms === 'true') vm()?.openRoomSlotUnlock(room, context.range);
                 else vm()?.notify(context.range.blockReason || 'Phòng tạm khóa trong thời gian này.', 'info');
