@@ -2,14 +2,16 @@
 // Every room the signed-in user may see is laid out side by side like the team's Excel sheet:
 // day rows on the left, one block of time-slot columns per room. Pan with native scrolling,
 // pinch (or Ctrl + wheel) to zoom, tap a free cell to book, tap a booking to open it.
+// Zoom changes the size of the cells only: the day column, room headers and text keep a readable size.
 // Which rooms are returned is decided by the server from the user's branch assignments.
 (function (global) {
     const STORAGE_KEY = 'delong.calendar.overview';
+    // A tap on another branch's room reloads the page in that branch; this carries the tap across.
+    const HANDOFF_KEY = 'delong.calendar.overview.handoff';
     const MIN_SCALE = 0.35;
     const MAX_SCALE = 1.6;
-    const COMPACT_SCALE = 0.6;
-    // Below this even an 8px name no longer fits a cell; show colour blocks only.
-    const TINY_SCALE = 0.42;
+    // Below this a slot is too narrow for "11:00–15:40" on one line: times stack and prices hide.
+    const COMPACT_SCALE = 0.7;
     const WEEKDAYS = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
     const WEEKDAYS_SHORT = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
     const ROOM_COLORS = ['#C97B6B', '#2F5D6B', '#7A8F3C', '#8A5A9E', '#B8873A', '#3D7F8F', '#A35468', '#4F6FA8', '#6B7F5C', '#9A6B3F'];
@@ -150,6 +152,8 @@
             days: 14,
             scope: typeof prefs.scope === 'string' ? prefs.scope : '',
             scale: clamp(Number(prefs.scale) || 0.8, MIN_SCALE, MAX_SCALE),
+            // What a booking block shows: the guest's name, or the booked time such as 11:00–15:40.
+            label: prefs.label === 'time' ? 'time' : 'name',
             data: null,
             model: [],
             active: false,
@@ -167,6 +171,7 @@
             '<div class="cal-ov-toolbar">',
             '  <div class="cal-ov-range"><button type="button" class="cal-ov-arrow" data-ov-prev aria-label="Khoảng trước">‹</button><strong data-ov-range-label>—</strong><button type="button" class="cal-ov-arrow" data-ov-next aria-label="Khoảng sau">›</button><button type="button" data-ov-today>Hôm nay</button></div>',
             '  <div class="cal-ov-period" role="group" aria-label="Số ngày hiển thị"><button type="button" data-ov-period="14">14 ngày</button><button type="button" data-ov-period="month">Cả tháng</button></div>',
+            '  <div class="cal-ov-label" role="group" aria-label="Trên ô đặt phòng hiện"><button type="button" data-ov-label="name" title="Hiện tên khách trên ô">Tên</button><button type="button" data-ov-label="time" title="Hiện giờ đặt trên ô, ví dụ 11:00–15:40">Giờ</button></div>',
             '  <div class="cal-ov-pickers"><label class="cal-ov-scope" data-ov-scope-wrap hidden><span>Chi nhánh</span><select data-ov-scope aria-label="Chi nhánh"></select></label>',
             '  <label class="cal-ov-jump"><span>Đến phòng</span><select data-ov-jump aria-label="Đến phòng"><option value="">Đến phòng…</option></select></label></div>',
             '  <div class="cal-ov-zoom" role="group" aria-label="Thu phóng"><button type="button" data-ov-zoom-out aria-label="Thu nhỏ">−</button><output data-ov-zoom-label>80%</output><button type="button" data-ov-zoom-in aria-label="Phóng to">+</button><button type="button" data-ov-fit>Toàn cảnh</button></div>',
@@ -185,7 +190,7 @@
         const jumpSelect = $('[data-ov-jump]');
 
         function savePrefs() {
-            writePrefs({ period: state.period, scope: state.scope, scale: Math.round(state.scale * 100) / 100 });
+            writePrefs({ period: state.period, scope: state.scope, label: state.label, scale: Math.round(state.scale * 100) / 100 });
         }
 
         function resetRange() {
@@ -225,6 +230,7 @@
         function syncToolbar() {
             $('[data-ov-range-label]').textContent = rangeLabel();
             host.querySelectorAll('[data-ov-period]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.ovPeriod === state.period)));
+            host.querySelectorAll('[data-ov-label]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.ovLabel === state.label)));
             $('[data-ov-zoom-label]').textContent = `${Math.round(state.scale * 100)}%`;
             $('[data-ov-zoom-out]').disabled = state.scale <= MIN_SCALE + 0.001;
             $('[data-ov-zoom-in]').disabled = state.scale >= MAX_SCALE - 0.001;
@@ -260,6 +266,7 @@
                     renderJump();
                     renderTable();
                 }
+                if (foreground) resumeHandOff();
                 const roomCount = state.model.length;
                 if (!roomCount) setStatus('Không có phòng đang hoạt động trong phạm vi chi nhánh của tài khoản này.');
                 else if (data?.truncated) setStatus('Có quá nhiều phòng để hiện cùng lúc. Hãy chọn từng chi nhánh để xem đủ.', 'warn');
@@ -391,7 +398,9 @@
                     const th2 = el('th', 'cal-ov-slot');
                     if (columnIndex === 0) th2.classList.add('room-start');
                     if (columnIndex === 0 && item.firstOfProperty) th2.classList.add('group-start');
-                    th2.appendChild(el('b', '', `${timeText(column.startUtc, item.property.timeZoneId)}–${timeText(column.endUtc, item.property.timeZoneId)}`));
+                    const times = el('b');
+                    times.append(el('span', '', timeText(column.startUtc, item.property.timeZoneId)), el('span', 'cal-ov-slot-end', `–${timeText(column.endUtc, item.property.timeZoneId)}`));
+                    th2.appendChild(times);
                     const price = priceText(column.price);
                     if (price) th2.appendChild(el('small', '', `(${price})`));
                     th2.title = column.rateName || '';
@@ -447,7 +456,11 @@
                             const continues = !!range.bookingId && !!previous && (previous.occupied || []).some(other => other.bookingId === range.bookingId);
                             const name = range.isRoomBlock ? (range.blockReason || 'Khóa') : (range.customerName || '');
                             segment.title = `${visual.label}${name ? ` · ${name}` : ''} · ${timeText(range.startUtc, item.property.timeZoneId)}–${timeText(range.endUtc, item.property.timeZoneId)}`;
-                            if (name && !continues) segment.appendChild(el('span', 'cal-ov-guest', name));
+                            // "11:00–\u200b15:40" may break after the dash when the cell is narrow.
+                            const label = state.label === 'time' && !range.isRoomBlock
+                                ? `${timeText(range.startUtc, item.property.timeZoneId)}–\u200b${timeText(range.endUtc, item.property.timeZoneId)}`
+                                : name;
+                            if (label && !continues) segment.appendChild(el('span', 'cal-ov-guest', label));
                             td.appendChild(segment);
                         });
                         if (columnIndex === 0 && day.carry.length) {
@@ -459,7 +472,11 @@
                             carry.dataset.k = String(day.carry.length - 1);
                             carry.style.setProperty('--carry-color', visual.color);
                             carry.title = `${name} ở từ hôm trước, trả phòng ${until} hôm nay`;
-                            carry.appendChild(el('span', 'cal-ov-carry-text', `↳ đến ${until} · ${name}`));
+                            // Narrow cells (zoomed out) keep only "↳ 10:30"; the words hide in CSS.
+                            const carryText = el('span', 'cal-ov-carry-text', '↳ ');
+                            carryText.append(el('span', 'cal-ov-carry-word', 'đến '), until);
+                            if (state.label !== 'time') carryText.appendChild(el('span', 'cal-ov-carry-name', ` · ${name}`));
+                            carry.appendChild(carryText);
                             // The guest has already left by the time this slot starts, so the strip is
                             // only a reminder: let taps go through to the cell and open a new booking.
                             if (carryIsPassive(slot)) carry.classList.add('is-passive');
@@ -492,32 +509,46 @@
         function applyScale() {
             viewport.style.setProperty('--ov-s', String(state.scale));
             viewport.classList.toggle('is-compact', state.scale < COMPACT_SCALE);
-            viewport.classList.toggle('is-tiny', state.scale < TINY_SCALE);
             syncToolbar();
         }
 
-        // Zoom around a point given in viewport coordinates, keeping that content point in place.
-        function zoomTo(nextScale, focusX, focusY, extraDx, extraDy) {
-            const previous = state.scale;
+        // The day column and the header rows keep their size; only the cells grow or shrink.
+        function fixedEdges() {
+            return {
+                left: stage.querySelector('th.cal-ov-corner')?.offsetWidth || 0,
+                top: headerHeight()
+            };
+        }
+        function scalableSize() {
+            const table = stage.querySelector('table');
+            const edges = fixedEdges();
+            return {
+                width: Math.max(1, (table?.offsetWidth || 0) - edges.left),
+                height: Math.max(1, (table?.offsetHeight || 0) - edges.top),
+                edges
+            };
+        }
+
+        // Zoom around a point given in viewport coordinates, keeping the cell under it in place.
+        function zoomTo(nextScale, focusX, focusY, persist) {
             nextScale = clamp(nextScale, MIN_SCALE, MAX_SCALE);
-            const rect = viewport.getBoundingClientRect();
-            const fx = focusX ?? rect.width / 2;
-            const fy = focusY ?? rect.height / 2;
-            const contentX = viewport.scrollLeft + fx;
-            const contentY = viewport.scrollTop + fy;
+            const fx = focusX ?? viewport.clientWidth / 2;
+            const fy = focusY ?? viewport.clientHeight / 2;
+            const before = scalableSize();
+            const contentX = Math.max(0, viewport.scrollLeft + fx - before.edges.left);
+            const contentY = Math.max(0, viewport.scrollTop + fy - before.edges.top);
             state.scale = nextScale;
             applyScale();
-            const ratio = nextScale / previous;
-            viewport.scrollLeft = contentX * ratio - fx - (extraDx || 0);
-            viewport.scrollTop = contentY * ratio - fy - (extraDy || 0);
-            savePrefs();
+            const after = scalableSize();
+            viewport.scrollLeft = contentX * (after.width / before.width) + after.edges.left - fx;
+            viewport.scrollTop = contentY * (after.height / before.height) + after.edges.top - fy;
+            if (persist !== false) savePrefs();
         }
 
         function fitScale() {
-            const table = stage.querySelector('table');
-            if (!table) return state.scale;
-            const naturalWidth = table.offsetWidth / state.scale;
-            return clamp((viewport.clientWidth - 4) / Math.max(1, naturalWidth), MIN_SCALE, MAX_SCALE);
+            const size = scalableSize();
+            const room = Math.max(1, viewport.clientWidth - size.edges.left - 4);
+            return clamp(state.scale * room / size.width, MIN_SCALE, MAX_SCALE);
         }
 
         let lastZoomAt = 0;
@@ -530,7 +561,8 @@
             zoomTo(target, focusX, focusY);
         }
 
-        // Pinch: preview with a CSS transform for smoothness, then commit the real cell sizes once.
+        // Pinch resizes the real cells while the fingers move (one layout per frame), so names and
+        // times stay sharp and readable instead of the whole picture shrinking and snapping back.
         let pinch = null;
         function touchPoint(touch) {
             const rect = viewport.getBoundingClientRect();
@@ -541,34 +573,37 @@
             const b = touchPoint(touches[1]);
             return { distance: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
         }
+        function pinchFrame() {
+            if (!pinch) return;
+            pinch.frame = 0;
+            const info = pinch.latest;
+            const target = pinch.startScale * (info.distance / Math.max(1, pinch.startDistance));
+            if (Math.abs(target - state.scale) > 0.004) zoomTo(target, info.x, info.y, false);
+            // Two fingers moving together pan the grid.
+            viewport.scrollLeft -= info.x - pinch.lastX;
+            viewport.scrollTop -= info.y - pinch.lastY;
+            pinch.lastX = info.x;
+            pinch.lastY = info.y;
+        }
         viewport.addEventListener('touchstart', event => {
             if (event.touches.length !== 2) return;
             const info = pinchInfo(event.touches);
-            pinch = { start: info, ratio: 1, dx: 0, dy: 0, scrollLeft: viewport.scrollLeft, scrollTop: viewport.scrollTop };
-            stage.style.transformOrigin = `${viewport.scrollLeft + info.x}px ${viewport.scrollTop + info.y}px`;
-            stage.style.willChange = 'transform';
+            pinch = { startScale: state.scale, startDistance: info.distance, lastX: info.x, lastY: info.y, latest: info, frame: 0 };
+            clearTimeout(clickTimer);
         }, { passive: true });
         viewport.addEventListener('touchmove', event => {
             if (!pinch || event.touches.length !== 2) return;
             event.preventDefault();
-            const info = pinchInfo(event.touches);
-            const raw = info.distance / Math.max(1, pinch.start.distance);
-            pinch.ratio = clamp(state.scale * raw, MIN_SCALE, MAX_SCALE) / state.scale;
-            pinch.dx = info.x - pinch.start.x;
-            pinch.dy = info.y - pinch.start.y;
-            stage.style.transform = `translate(${pinch.dx}px, ${pinch.dy}px) scale(${pinch.ratio})`;
+            pinch.latest = pinchInfo(event.touches);
+            if (!pinch.frame) pinch.frame = requestAnimationFrame(pinchFrame);
         }, { passive: false });
         function endPinch() {
             if (!pinch) return;
-            const current = pinch;
+            if (pinch.frame) cancelAnimationFrame(pinch.frame);
             pinch = null;
-            stage.style.transform = '';
-            stage.style.transformOrigin = '';
-            stage.style.willChange = '';
-            viewport.scrollLeft = current.scrollLeft;
-            viewport.scrollTop = current.scrollTop;
-            zoomTo(state.scale * current.ratio, current.start.x, current.start.y, current.dx, current.dy);
+            lastZoomAt = Date.now();
             lastTap = 0;
+            savePrefs();
         }
         viewport.addEventListener('touchend', event => { if (event.touches.length < 2) endPinch(); });
         viewport.addEventListener('touchcancel', endPinch);
@@ -606,41 +641,79 @@
         });
 
         // ---- interactions ----------------------------------------------------------------------
+        // target: { kind: 'carry', index } | { kind: 'booking', index } | { kind: 'free', ratio }
+        function openCell(item, day, columnIndex, target) {
+            const slot = day?.slots[columnIndex];
+            if (!item || !slot) return;
+            if (item.property.id !== options.propertyId && options.handOff && options.propertyId) {
+                // The dialogs work on this page's branch only: continue in the room's own branch.
+                try {
+                    sessionStorage.setItem(HANDOFF_KEY, JSON.stringify({
+                        propertyId: item.property.id, roomId: item.room.roomId, date: day.date, rateId: slot.rateId, target,
+                        left: viewport.scrollLeft, top: viewport.scrollTop, at: Date.now()
+                    }));
+                } catch { }
+                setStatus(`Đang mở ${item.room.roomName} ở ${item.property.name}…`);
+                options.handOff({ propertyId: item.property.id, roomId: item.room.roomId });
+                return;
+            }
+            const context = { propertyId: item.property.id, roomId: item.room.roomId, room: item.room, slot, day: { date: day.date } };
+            if (target.kind === 'carry') {
+                const carried = day.carry[target.index];
+                if (!carried) return;
+                if (carried.isRoomBlock) options.onOpenBlock?.({ ...context, range: carried });
+                else options.onOpenBooking?.({ ...context, bookingId: carried.bookingId });
+                return;
+            }
+            if (target.kind === 'booking') {
+                const range = slot.occupied?.[target.index];
+                if (!range) return;
+                if (range.isRoomBlock) options.onOpenBlock?.({ ...context, range });
+                else options.onOpenBooking?.({ ...context, bookingId: range.bookingId });
+                return;
+            }
+            const free = slot.free || [];
+            if (!free.length) return;
+            const at = new Date(slot.startUtc).getTime() + clamp(Number(target.ratio) || 0, 0, 1) * (new Date(slot.endUtc).getTime() - new Date(slot.startUtc).getTime());
+            const range = free.find(r => new Date(r.startUtc).getTime() <= at && at <= new Date(r.endUtc).getTime())
+                || free.reduce((best, r) => (new Date(r.endUtc) - new Date(r.startUtc)) > (new Date(best.endUtc) - new Date(best.startUtc)) ? r : best, free[0]);
+            options.onOpenFree?.({ ...context, range });
+        }
+
+        // After the hand-off reload: put the grid back where it was and open the tapped cell here.
+        function resumeHandOff() {
+            let pending = null;
+            try {
+                pending = JSON.parse(sessionStorage.getItem(HANDOFF_KEY) || 'null');
+                sessionStorage.removeItem(HANDOFF_KEY);
+            } catch { }
+            if (!pending || pending.propertyId !== options.propertyId || Date.now() - Number(pending.at || 0) > 60000) return;
+            viewport.scrollLeft = Number(pending.left) || 0;
+            viewport.scrollTop = Number(pending.top) || 0;
+            const item = state.model.find(entry => entry.key === `${pending.propertyId}:${pending.roomId}`);
+            const day = item?.days.find(entry => entry.date === pending.date);
+            const columnIndex = item ? item.columns.findIndex(column => column.rateId === pending.rateId) : -1;
+            if (item && day && columnIndex >= 0) openCell(item, day, columnIndex, pending.target || { kind: 'free', ratio: 0 });
+        }
+
         stage.addEventListener('click', event => {
             const td = event.target.closest('td.cal-ov-cell');
             if (!td || td.classList.contains('missing')) return;
             const item = state.model[Number(td.dataset.r)];
             const columnIndex = Number(td.dataset.c);
             const day = item?.days.find(entry => entry.date === td.dataset.d);
-            const slot = day?.slots[columnIndex];
-            if (!item || !slot) return;
+            if (!item || !day?.slots[columnIndex]) return;
             const segment = event.target.closest('.cal-ov-booking');
-            const carried = event.target.closest('.cal-ov-carry') ? day.carry[Number(event.target.closest('.cal-ov-carry').dataset.k)] : null;
+            const carry = event.target.closest('.cal-ov-carry');
+            const rect = td.getBoundingClientRect();
+            const target = carry ? { kind: 'carry', index: Number(carry.dataset.k) }
+                : segment ? { kind: 'booking', index: Number(segment.dataset.o) }
+                : { kind: 'free', ratio: (event.clientX - rect.left) / Math.max(1, rect.width) };
             // Wait briefly so a double tap (zoom) does not also open a dialog.
             clearTimeout(clickTimer);
             clickTimer = setTimeout(() => {
                 if (Date.now() - lastZoomAt < 350) return;
-                const context = { propertyId: item.property.id, roomId: item.room.roomId, room: item.room, slot, day: { date: day.date } };
-                if (carried) {
-                    if (carried.isRoomBlock) options.onOpenBlock?.({ ...context, range: carried });
-                    else options.onOpenBooking?.({ ...context, bookingId: carried.bookingId });
-                    return;
-                }
-                if (segment) {
-                    const range = slot.occupied[Number(segment.dataset.o)];
-                    if (!range) return;
-                    if (range.isRoomBlock) options.onOpenBlock?.({ ...context, range });
-                    else options.onOpenBooking?.({ ...context, bookingId: range.bookingId });
-                    return;
-                }
-                const free = slot.free || [];
-                if (!free.length) return;
-                const rect = td.getBoundingClientRect();
-                const ratio = clamp((event.clientX - rect.left) / Math.max(1, rect.width), 0, 1);
-                const at = new Date(slot.startUtc).getTime() + ratio * (new Date(slot.endUtc).getTime() - new Date(slot.startUtc).getTime());
-                const range = free.find(r => new Date(r.startUtc).getTime() <= at && at <= new Date(r.endUtc).getTime())
-                    || free.reduce((best, r) => (new Date(r.endUtc) - new Date(r.startUtc)) > (new Date(best.endUtc) - new Date(best.startUtc)) ? r : best, free[0]);
-                options.onOpenFree?.({ ...context, range });
+                openCell(item, day, columnIndex, target);
             }, 300);
         });
 
@@ -675,6 +748,12 @@
             if (jumpSelect.value) jumpToRoom(jumpSelect.value);
             jumpSelect.value = '';
         });
+        host.querySelectorAll('[data-ov-label]').forEach(button => button.addEventListener('click', () => {
+            if (state.label === button.dataset.ovLabel) return;
+            state.label = button.dataset.ovLabel === 'time' ? 'time' : 'name';
+            savePrefs();
+            renderTable();
+        }));
         host.querySelector('[data-ov-zoom-out]').addEventListener('click', () => zoomTo(state.scale - 0.1));
         host.querySelector('[data-ov-zoom-in]').addEventListener('click', () => zoomTo(state.scale + 0.1));
         host.querySelector('[data-ov-fit]').addEventListener('click', () => zoomTo(fitScale()));

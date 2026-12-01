@@ -1,0 +1,52 @@
+/* Calendar V2 "Phòng trống": read-only free times per room, made for phones. */
+.calendar-v2-panel.is-free .calendar-v2-legend{display:none!important}
+.calendar-v2-free-host{gap:10px}
+.calendar-v2-free-host.loading .cal-free-list{opacity:.6}
+.cal-free-toolbar{display:grid;gap:8px}
+.cal-free-days{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:none;scroll-snap-type:x proximity}
+.cal-free-days::-webkit-scrollbar{display:none}
+.cal-free-day{flex:0 0 auto;display:grid;justify-items:center;gap:1px;min-width:66px;min-height:48px;padding:6px 10px;border:1px solid #d7e3e0;border-radius:12px;background:#fff;color:#153d3e;cursor:pointer;scroll-snap-align:start}
+.cal-free-day b{font-size:13px;font-weight:800}
+.cal-free-day small{font-size:11px;color:#5f716e}
+.cal-free-day.weekend b{color:#a3402f}
+.cal-free-day[aria-pressed="true"]{background:#15585c;border-color:#15585c;color:#fff}
+.cal-free-day[aria-pressed="true"] b,.cal-free-day[aria-pressed="true"] small{color:#fff}
+.cal-free-filters{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.cal-free-scope[hidden]{display:none}
+.cal-free-scope select{min-height:40px;padding:6px 10px;border:1px solid #d7e3e0;border-radius:10px;background:#fff;font-size:14px;color:#153d3e}
+.cal-free-only{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#28504f;font-weight:600}
+.cal-free-only input{width:18px;height:18px;accent-color:#15585c}
+.cal-free-copy-all{margin-left:auto;min-height:40px;padding:6px 14px;border:0;border-radius:10px;background:#15585c;color:#fff;font-weight:700;font-size:13px;cursor:pointer}
+.cal-free-status{display:none;padding:8px 12px;border-radius:10px;background:#f5f8f7;color:#5f716e;font-size:13px}
+.cal-free-status.show{display:block}
+.cal-free-status.ok{background:#e9f6ef;color:#1f6b46}
+.cal-free-status.warn{background:#fff8e8;color:#8a5a12}
+.cal-free-status.error{background:#fff1f0;color:#a83c36}
+.cal-free-list{display:grid;gap:8px}
+.cal-free-summary{margin:0;font-size:13px;color:#405956}
+.cal-free-summary b{color:#153d3e}
+.cal-free-branch{margin:6px 0 0;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#5f716e}
+.cal-free-room{display:grid;gap:8px;padding:10px 12px;border:1px solid #e0e8e6;border-radius:14px;background:#fff}
+.cal-free-room header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.cal-free-room header strong{font-size:15px;color:#153d3e}
+.cal-free-copy{min-height:34px;padding:4px 12px;border:1px solid #c6dad6;border-radius:9px;background:#fff;color:#15585c;font-weight:700;font-size:12px;cursor:pointer}
+.cal-free-slots{display:flex;flex-wrap:wrap;gap:6px}
+.cal-free-slot{display:inline-grid;gap:1px;padding:6px 10px;border-radius:10px;line-height:1.15}
+.cal-free-slot b{font-size:13px;font-weight:800}
+.cal-free-slot small{font-size:11px}
+.cal-free-slot.is-whole{background:#e6f4ee;color:#1f6b46}
+.cal-free-slot.is-whole small{color:#3c7f5f}
+.cal-free-slot.is-partial{background:#fff4df;color:#7a4f0f}
+.cal-free-slot.is-partial small{color:#94692a}
+.cal-free-room.is-full{background:#f7f8f8}
+.cal-free-room.is-full header strong{color:#7a8b88}
+.cal-free-empty{font-size:13px;color:#7a8b88}
+.cal-free-none{margin:8px 0;padding:18px;border:1px dashed #c9d6d3;border-radius:12px;text-align:center;color:#5f716e;font-size:14px}
+.cal-free-note{margin:0;font-size:11px;color:#7a8b88}
+@media(max-width:760px){
+    .calendar-v2-modebar button{padding:6px 6px}
+    .cal-free-filters{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+    .cal-free-scope{grid-column:1 / -1}
+    .cal-free-scope select{width:100%;min-height:36px}
+    .cal-free-copy-all{min-height:36px}
+}

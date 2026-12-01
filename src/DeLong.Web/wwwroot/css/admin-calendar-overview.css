@@ -1,5 +1,5 @@
 /* Calendar V2: view switch, desktop quick room picker and the multi-room overview grid. */
-.calendar-v2-modebar{display:inline-grid;grid-template-columns:1fr 1fr;gap:4px;justify-self:start;padding:4px;border:1px solid #d7e3e0;border-radius:14px;background:#f3f8f7}
+.calendar-v2-modebar{display:inline-grid;grid-template-columns:repeat(3,1fr);gap:4px;justify-self:start;padding:4px;border:1px solid #d7e3e0;border-radius:14px;background:#f3f8f7}
 .calendar-v2-modebar button{min-height:40px;padding:8px 16px;border:0;border-radius:10px;background:transparent;color:#28504f;font-weight:700;font-size:13px;cursor:pointer}
 .calendar-v2-modebar button[aria-pressed="true"]{background:#15585c;color:#fff;box-shadow:0 2px 8px rgba(21,88,92,.25)}
 
@@ -48,60 +48,60 @@
 .cal-ov-status.warn{background:#fff8e8;color:#8a5a12}
 .cal-ov-hint{margin:0;font-size:11px;color:#7a8b88}
 
-/* Overview grid. --ov-s is the zoom factor; every size below scales with it. */
-.cal-ov-viewport{--ov-s:.8;--ov-day:96px;position:relative;max-height:min(76vh,900px);overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;border:1px solid #cfdcd9;border-radius:14px;background:#fff;-webkit-overflow-scrolling:touch;outline:none}
+.cal-ov-label{display:flex;align-items:center;gap:0;padding:2px;border:1px solid #d7e3e0;border-radius:10px;background:#f3f8f7}
+.cal-ov-toolbar .cal-ov-label button{border:0;background:transparent;min-height:36px;padding:4px 12px}
+.cal-ov-toolbar .cal-ov-label button[aria-pressed="true"]{background:#15585c;color:#fff}
+
+/* Overview grid. --ov-s is the zoom factor. It sizes the cells (slot width, row height) only:
+   the day column, the header rows and all text keep a readable size at every zoom level. */
+.cal-ov-viewport{--ov-s:.8;--ov-day:88px;--ov-h1:44px;--ov-h2:34px;position:relative;max-height:min(76vh,900px);overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;border:1px solid #cfdcd9;border-radius:14px;background:#fff;-webkit-overflow-scrolling:touch;outline:none}
 .cal-ov-viewport:focus-visible{box-shadow:0 0 0 3px rgba(21,88,92,.25)}
 .cal-ov-stage{width:max-content;min-width:100%}
-.cal-ov-table{border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:calc(12px * var(--ov-s))}
+.cal-ov-table{border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:12px}
 .cal-ov-table th,.cal-ov-table td{border-right:1px solid #e3eae8;border-bottom:1px solid #e3eae8;padding:0}
 .cal-ov-table thead th{position:sticky;z-index:3;background:#eef2f1;color:#1d3a3a;text-align:center}
-.cal-ov-h1 th{top:0;height:calc(46px * var(--ov-s))}
-.cal-ov-h2 th{top:calc(46px * var(--ov-s));height:calc(40px * var(--ov-s))}
-.cal-ov-corner{left:0;z-index:5!important;width:max(44px, calc(var(--ov-day) * var(--ov-s)));min-width:max(44px, calc(var(--ov-day) * var(--ov-s)));background:#e4ebe9!important;font-size:calc(13px * var(--ov-s))}
+.cal-ov-h1 th{top:0;height:var(--ov-h1)}
+.cal-ov-h2 th{top:var(--ov-h1);height:var(--ov-h2)}
+.cal-ov-corner{left:0;z-index:5!important;width:var(--ov-day);min-width:var(--ov-day);max-width:var(--ov-day);background:#e4ebe9!important;font-size:12px}
 .cal-ov-corner b,.cal-ov-corner small{display:block}
-.cal-ov-corner small{font-size:calc(11px * var(--ov-s));color:#5f716e}
-.cal-ov-room{padding:0 calc(6px * var(--ov-s))!important;background:var(--room-color,#2f5d6b)!important;color:#fff!important;border-right:2px solid #fff!important;overflow:hidden;line-height:1.15}
-.cal-ov-room-name{display:block;font-weight:800;font-size:max(10px, calc(14px * var(--ov-s)));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cal-ov-room small{display:block;font-size:calc(10px * var(--ov-s));opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal-ov-corner small{font-size:11px;color:#5f716e}
+.cal-ov-room{padding:0 6px!important;background:var(--room-color,#2f5d6b)!important;color:#fff!important;border-right:2px solid #fff!important;overflow:hidden;line-height:1.15}
+.cal-ov-room-name{display:block;font-weight:800;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal-ov-room small{display:block;font-size:10px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cal-ov-room-lock{font-weight:700}
 .cal-ov-room.flash{animation:cal-ov-flash 1.2s ease-out}
 @keyframes cal-ov-flash{0%,40%{box-shadow:inset 0 0 0 4px #ffd166}100%{box-shadow:inset 0 0 0 0 transparent}}
-.cal-ov-slot{width:calc(96px * var(--ov-s));min-width:calc(96px * var(--ov-s));max-width:calc(96px * var(--ov-s));line-height:1.2}
-.cal-ov-slot b{display:block;font-size:calc(11px * var(--ov-s));white-space:nowrap}
-.cal-ov-slot small{display:block;font-size:calc(10px * var(--ov-s));color:#5f716e}
-.cal-ov-day{position:sticky;left:0;z-index:2;width:max(44px, calc(var(--ov-day) * var(--ov-s)));min-width:max(44px, calc(var(--ov-day) * var(--ov-s)));height:calc(38px * var(--ov-s));background:#f3f6f5;color:#8a2f2f;text-align:center;line-height:1.15;border-right:2px solid #cfdcd9!important}
-.cal-ov-day b{display:block;font-size:max(8px, calc(12px * var(--ov-s)))}
+.cal-ov-slot{width:calc(96px * var(--ov-s));min-width:calc(96px * var(--ov-s));max-width:calc(96px * var(--ov-s));line-height:1.15;overflow:hidden}
+.cal-ov-slot b{display:block;font-size:11px;white-space:nowrap;letter-spacing:-.01em}
+.cal-ov-slot small{display:block;font-size:10px;color:#5f716e;white-space:nowrap}
+.cal-ov-day{position:sticky;left:0;z-index:2;width:var(--ov-day);min-width:var(--ov-day);max-width:var(--ov-day);height:max(26px, calc(40px * var(--ov-s)));background:#f3f6f5;color:#8a2f2f;text-align:center;line-height:1.1;border-right:2px solid #cfdcd9!important}
+.cal-ov-day b{display:block;font-size:12px}
 .cal-ov-day .wd-short{display:none}
-.cal-ov-day small{display:block;font-size:max(9px, calc(11px * var(--ov-s)));font-weight:700;color:#4f6461}
+.cal-ov-day small{display:block;font-size:11px;font-weight:700;color:#4f6461}
 tr.weekend .cal-ov-day{background:#fbf1ef}
 tr.today .cal-ov-day{background:#15585c;color:#fff}
 tr.today .cal-ov-day small{color:#d9eeea}
 tr.today .cal-ov-cell{background-color:#f4fbf9}
 .room-start{border-left:3px solid #cfdcd9}
 .group-start{border-left:6px solid #9fb5b0!important}
-.cal-ov-cell{position:relative;height:calc(38px * var(--ov-s));background:#fff;cursor:pointer;overflow:hidden}
+.cal-ov-cell{position:relative;height:max(26px, calc(40px * var(--ov-s)));background:#fff;cursor:pointer;overflow:hidden;-webkit-tap-highlight-color:rgba(21,88,92,.12)}
 .cal-ov-cell:hover{background:#f1f8f6}
 .cal-ov-cell.missing{background:repeating-linear-gradient(135deg,#f6f8f7 0 6px,#eef2f1 6px 12px);cursor:default}
 .cal-ov-cell.room-locked{background:repeating-linear-gradient(135deg,#fff 0 8px,#f0f2f5 8px 16px)}
 .cal-ov-cell.state-occupied{cursor:pointer}
-.cal-ov-booking{position:absolute;top:1px;bottom:1px;display:flex;align-items:center;min-width:0;padding:0 calc(5px * var(--ov-s));border-radius:2px;color:#fff;overflow:hidden}
-.cal-ov-guest{display:block;width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:calc(11px * var(--ov-s));font-weight:700;text-shadow:0 1px 1px rgba(0,0,0,.2);pointer-events:none}
+.cal-ov-booking{position:absolute;top:1px;bottom:1px;display:flex;align-items:center;min-width:0;padding:0 4px;border-radius:3px;color:#fff;overflow:hidden}
+/* Booking text: 11px whatever the zoom; wraps to a second line when the cell is narrow. */
+.cal-ov-guest{display:-webkit-box;width:100%;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;white-space:normal;overflow-wrap:normal;word-break:normal;font-size:11px;line-height:1.1;font-weight:700;letter-spacing:-.01em;text-shadow:0 1px 1px rgba(0,0,0,.2);pointer-events:none}
 .cal-ov-booking.on-light{color:#1d2b2b}
 .cal-ov-booking.on-light .cal-ov-guest{text-shadow:none}
 .cal-ov-room.on-light{color:#1d2b2b!important}
-/* Zoomed out: drop secondary text but keep guest names and slot times readable at a floor size. */
-.cal-ov-viewport.is-compact .cal-ov-guest{font-size:max(8px, calc(11px * var(--ov-s)));padding:0;letter-spacing:-.01em}
+/* Narrow slots: the header shows start over end time and drops the price; text stays 10px or more. */
 .cal-ov-viewport.is-compact .cal-ov-booking{padding:0 2px}
+.cal-ov-viewport.is-compact .cal-ov-guest{font-size:10px}
 .cal-ov-viewport.is-compact .cal-ov-slot small,.cal-ov-viewport.is-compact .cal-ov-room small{display:none}
-.cal-ov-viewport.is-compact .cal-ov-slot b{font-size:max(7px, calc(11px * var(--ov-s)));letter-spacing:-.02em}
-.cal-ov-viewport.is-compact .cal-ov-h2 th{height:max(14px, calc(40px * var(--ov-s)))}
-.cal-ov-viewport.is-compact .cal-ov-cell{height:max(16px, calc(38px * var(--ov-s)))}
-.cal-ov-viewport.is-compact .cal-ov-day{height:max(16px, calc(38px * var(--ov-s)))}
-.cal-ov-viewport.is-compact .cal-ov-day b,.cal-ov-viewport.is-compact .cal-ov-corner small{display:none}
-/* Zoomed all the way out: colour blocks only, like looking at the whole Excel sheet. */
-.cal-ov-viewport.is-tiny .cal-ov-guest,.cal-ov-viewport.is-tiny .cal-ov-slot b{display:none}
-.cal-ov-viewport.is-tiny .cal-ov-h2 th{height:6px}
-.cal-ov-viewport.is-compact .cal-ov-corner b{font-size:9px}
+.cal-ov-viewport.is-compact .cal-ov-slot b{font-size:10px}
+.cal-ov-viewport.is-compact .cal-ov-slot b span{display:block}
+.cal-ov-viewport.is-compact .cal-ov-slot-end{color:#5f716e;font-weight:600}
 
 /* Never let the wide grid push the page sideways: only the grid itself scrolls. */
 .calendar-v2-panel{grid-template-columns:minmax(0,1fr);min-width:0;max-width:100%}
@@ -124,7 +124,7 @@ tr.today .cal-ov-cell{background-color:#f4fbf9}
     .calendar-v2-modebar button{min-height:34px;padding:6px 10px;font-size:13px}
 
     /* Toolbar: two tight rows instead of a tall card. */
-    .cal-ov-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:0;border:0;background:transparent}
+    .cal-ov-toolbar{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:6px;padding:0;border:0;background:transparent}
     .cal-ov-toolbar button{min-height:34px;min-width:34px;padding:4px 10px;font-size:13px;white-space:nowrap}
     .cal-ov-range{grid-column:1 / -1;display:grid;grid-template-columns:34px minmax(0,1fr) 34px auto;gap:6px;padding:3px;border:1px solid #d7e3e0;border-radius:12px;background:#fff}
     .cal-ov-range .cal-ov-arrow{border:0;background:#f1f6f5;font-size:20px;line-height:1;padding:0}
@@ -133,9 +133,11 @@ tr.today .cal-ov-cell{background-color:#f4fbf9}
     .cal-ov-period{gap:0;padding:2px;border:1px solid #d7e3e0;border-radius:10px;background:#f3f8f7;justify-self:start;grid-row:2;grid-column:1}
     .cal-ov-period button{border:0;background:transparent;min-height:30px;padding:4px 12px}
     .cal-ov-period button[aria-pressed="true"]{background:#15585c;color:#fff}
-    .cal-ov-zoom{gap:6px;grid-row:2;grid-column:2}
+    .cal-ov-zoom{gap:6px;grid-row:2;grid-column:3;justify-self:end}
     .cal-ov-zoom [data-ov-zoom-out],.cal-ov-zoom [data-ov-zoom-in]{display:none}
-    .cal-ov-zoom output{min-width:0;font-size:11px}
+    .cal-ov-zoom output{display:none}
+    .cal-ov-label{grid-row:2;grid-column:2;justify-self:start}
+    .cal-ov-toolbar .cal-ov-label button{min-height:30px;padding:4px 12px}
     .cal-ov-zoom [data-ov-fit]{min-height:34px}
     .cal-ov-pickers{grid-row:3;grid-column:1 / -1;display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px}
     .cal-ov-scope span,.cal-ov-jump span{display:none}
@@ -144,10 +146,12 @@ tr.today .cal-ov-cell{background-color:#f4fbf9}
     .cal-ov-hint{display:none}
 
     /* Grid: narrower day column with short weekday names, fills the rest of the screen. */
-    .cal-ov-viewport{--ov-day:64px;max-height:calc(100dvh - 210px);border-radius:12px}
+    .cal-ov-viewport{--ov-day:52px;--ov-h1:38px;--ov-h2:32px;max-height:calc(100dvh - 210px);border-radius:12px}
     .cal-ov-day .wd-long{display:none}
     .cal-ov-day .wd-short{display:inline}
-    .cal-ov-corner b{font-size:max(9px, calc(12px * var(--ov-s)))}
+    .cal-ov-corner b{font-size:11px}
+    .cal-ov-corner small{display:none}
+    .cal-ov-room-name{font-size:12px}
 
     /* Legend: one swipeable line under the grid. */
     .calendar-v2-panel.is-overview .calendar-v2-legend{order:3;flex-wrap:nowrap;gap:12px;overflow-x:auto;padding:2px 2px 4px;font-size:11px;white-space:nowrap;scrollbar-width:none}
@@ -155,8 +159,9 @@ tr.today .cal-ov-cell{background-color:#f4fbf9}
     .calendar-v2-panel.is-overview .calendar-v2-legend span{flex:0 0 auto}
 }
 /* Overnight stay from the previous row that checks out this morning: a hatched band on top of the first column. */
-.cal-ov-carry{position:absolute;left:0;right:0;top:0;height:46%;display:flex;align-items:center;padding:0 calc(4px * var(--ov-s));background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--carry-color,#C94B4B) 32%,#fff) 0 5px,color-mix(in srgb,var(--carry-color,#C94B4B) 18%,#fff) 5px 10px);border-bottom:1px dashed var(--carry-color,#C94B4B);color:#1d2b2b;overflow:hidden;z-index:1}
-.cal-ov-carry-text{display:block;width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:calc(9.5px * var(--ov-s));font-weight:700;pointer-events:none}
+.cal-ov-carry{position:absolute;left:0;right:0;top:0;height:46%;display:flex;align-items:center;padding:0 3px;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--carry-color,#C94B4B) 32%,#fff) 0 5px,color-mix(in srgb,var(--carry-color,#C94B4B) 18%,#fff) 5px 10px);border-bottom:1px dashed var(--carry-color,#C94B4B);color:#1d2b2b;overflow:hidden;z-index:1}
+.cal-ov-carry-text{display:block;width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:9.5px;font-weight:700;pointer-events:none}
 .cal-ov-cell.has-carry .cal-ov-booking{top:48%}
 .cal-ov-carry.is-passive{pointer-events:none}
 .is-tiny .cal-ov-carry-text{display:none}
+.cal-ov-viewport.is-compact .cal-ov-carry-word,.cal-ov-viewport.is-compact .cal-ov-carry-name{display:none}
