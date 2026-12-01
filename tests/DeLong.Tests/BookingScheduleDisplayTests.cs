@@ -33,6 +33,15 @@ public sealed class BookingScheduleDisplayTests
     }
 
     [Fact]
+    public void Early_check_in_with_a_slot_snapshot_is_flexible_time()
+    {
+        // Booked slot 07:00–10:00, checked in early at 06:00 (snapshot widened to the real times).
+        Assert.Equal(new(true, false), BookingScheduleDisplay.Classify(BookingType.TimeSlot, At(6), At(10), Presets, [(At(6), At(10))]));
+        Assert.Equal(new(true, false), BookingScheduleDisplay.Classify(BookingType.TimeSlot, At(7), At(10, 30), Presets, [(At(7), At(10, 30))]));
+        Assert.Equal(new(false, false), BookingScheduleDisplay.Classify(BookingType.TimeSlot, At(7), At(10), Presets, [(At(7), At(10))]));
+    }
+
+    [Fact]
     public void Manual_palette_uses_saved_hex_values_and_no_obsolete_color_names()
     {
         var palette = BookingDisplayColors.ForSettings(new("#FFFF8B", "#FFFF00", "#FFA55F", "#FFA55F", "#FF2929", "#FAFE01", "#F34DFF", "#945600"));

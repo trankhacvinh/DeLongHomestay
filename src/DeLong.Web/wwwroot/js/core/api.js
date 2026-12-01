@@ -141,10 +141,10 @@
             script.dataset.adminSidebarQuickLinks = 'true';
             document.head.appendChild(script);
         }
-        appendStyle('data-booking-core-v2', '/css/booking-core-v2.css?v=20260820-6');
+        appendStyle('data-booking-core-v2', '/css/booking-core-v2.css?v=20261201-1');
         appendStyle('data-admin-booking-guest-details', '/css/admin-booking-guest-details.css?v=20260819-4');
         afterWindowLoad(() => {
-            appendScript('data-admin-booking-policy', '/js/pages/admin-booking-policy.js?v=20260912-7');
+            appendScript('data-admin-booking-policy', '/js/pages/admin-booking-policy.js?v=20261201-1');
             const calendarV2Root = document.getElementById('calendar-page');
             if (calendarV2Root?.dataset.calendarV2Page === 'true') {
                 appendStyle('data-admin-calendar-v2', '/css/admin-calendar-v2.css?v=20260820-2');
@@ -166,7 +166,7 @@
             addStyle('data-public-row-advanced-elements', '/css/public-row-advanced-elements.css?v=20260818-1');
             addStyle('data-public-custom-pages', '/css/public-custom-pages.css?v=20260818-1');
         }
-        addStyle('data-booking-core-v2', '/css/booking-core-v2.css?v=20260820-6');
+        addStyle('data-booking-core-v2', '/css/booking-core-v2.css?v=20261201-1');
 
         // Standard theme (body.dl-theme-standard): the built-in design wins, so the header/footer designer
         // colours/rows and the per-element font-size runtime are not applied. Navigation labels still are.

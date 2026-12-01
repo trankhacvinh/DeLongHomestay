@@ -180,7 +180,9 @@
             renderedRange: '',
             abort: null,
             policies: new Map(),
-            policy: defaultPolicy
+            policy: defaultPolicy,
+            // Early check-in / late checkout chosen for the current selection ({ key, checkInUtc, checkOutUtc, fee }).
+            extension: null
         };
 
         host.innerHTML = `
@@ -255,6 +257,15 @@
             : state.multi ? `${dateColumnWidth + Math.max(1, count) * multiColumnWidth}px` : '';
         const policyFor = room => state.policies.get(room?.siteSlug || '') || state.policies.get('') || defaultPolicy;
 
+        const selectionKey = () => state.selected.map(x => slotKey(x.date, x.slot)).join(',');
+        const chosenExtension = () => state.extension && state.extension.key === selectionKey() ? state.extension : null;
+        function extensionChoices() {
+            if (!state.selected.length || !window.DeLongStayExtension) return [];
+            const room = currentRoom();
+            if (!room || room.isBookingLocked) return [];
+            return window.DeLongStayExtension.options(state.selected[0].slot, state.selected[state.selected.length - 1].slot, room.stayExtensionPrice);
+        }
+
         function bookingUrl(room) {
             const url = new URL(room.bookingUrl, window.location.origin);
             const first = state.selected[0];
@@ -267,6 +278,12 @@
                 url.searchParams.set('effectiveCheckIn', timeWindow.startUtc);
                 url.searchParams.set('effectiveCheckOut', timeWindow.endUtc);
                 if (timeWindow.adjusted) url.searchParams.set('scheduleNote', 'Thời gian được điều chỉnh để dành 30 phút dọn phòng giữa hai lượt khách.');
+            }
+            const extension = timeWindow?.extension;
+            if (extension) {
+                url.searchParams.set('checkInAt', extension.checkInUtc);
+                url.searchParams.set('checkOutAt', extension.checkOutUtc);
+                url.searchParams.set('stayFee', String(extension.fee));
             }
             url.searchParams.set('embed', '1');
             return `${url.pathname}${url.search}`;
@@ -315,18 +332,20 @@
                 if (room?.threeSlotDiscountEnabled === false || group.length !== count || group[0].day?.allowThreeSlotCombo === false) return;
                 group.forEach(x => { x.amount = x.base * (100 - discount) / 100 + x.base * x.surchargePercent / 100; x.rule = `combo-${count}`; });
             });
-            return Math.round(selected.reduce((sum, x) => sum + x.amount, 0));
+            return Math.round(selected.reduce((sum, x) => sum + x.amount, 0)) + Number(chosenExtension()?.fee || 0);
         }
         function selectedTimeWindow() {
             if (!state.selected.length) return null;
             const first = state.selected[0].slot;
             const last = state.selected[state.selected.length - 1].slot;
-            const startUtc = first.bookableStartUtc || first.startUtc;
-            const endUtc = last.bookableEndUtc || last.endUtc;
+            const extension = chosenExtension();
+            const startUtc = extension?.checkInUtc || first.bookableStartUtc || first.startUtc;
+            const endUtc = extension?.checkOutUtc || last.bookableEndUtc || last.endUtc;
             return {
                 startUtc,
                 endUtc,
-                adjusted: startUtc !== first.startUtc || endUtc !== last.endUtc,
+                adjusted: !extension && (startUtc !== first.startUtc || endUtc !== last.endUtc),
+                extension,
                 text: `Nhận ${timeLabel(startUtc)} · Trả ${timeLabel(endUtc)}`
             };
         }
@@ -334,7 +353,8 @@
             const first = state.selected[0];
             const last = state.selected[state.selected.length - 1];
             const window = selectedTimeWindow();
-            return `${state.selected.length} khung · ${dateLabel(first.date)}${last.date !== first.date ? ` → ${dateLabel(last.date)}` : ''}${window ? ` · ${window.text}` : ''}`;
+            const flexible = chosenExtension() ? ' · giờ linh động' : extensionChoices().length ? ' · nhận sớm/trả muộn được' : '';
+            return `${state.selected.length} khung · ${dateLabel(first.date)}${last.date !== first.date ? ` → ${dateLabel(last.date)}` : ''}${window ? ` · ${window.text}` : ''}${flexible}`;
         }
         function updateSelectionBar() {
             if (!state.selected.length) state.selectedRoomId = null;
@@ -520,22 +540,31 @@
             const isFirstSelected = selectedIndex === 0;
             const isLastSelected = selectedIndex === state.selected.length - 1;
             const selectedLabels = [];
+            const extension = selected ? chosenExtension() : null;
             if (selected && canBook) {
-                if (isFirstSelected) selectedLabels.push(`Nhận ${timeLabel(slot.bookableStartUtc)}`);
-                if (isLastSelected) selectedLabels.push(`Trả ${timeLabel(slot.bookableEndUtc)}`);
+                if (isFirstSelected) selectedLabels.push(`Nhận ${timeLabel(extension?.checkInUtc || slot.bookableStartUtc)}`);
+                if (isLastSelected) selectedLabels.push(`Trả ${timeLabel(extension?.checkOutUtc || slot.bookableEndUtc)}`);
                 if (!selectedLabels.length) selectedLabels.push('Ở tiếp');
             }
             const selectedTime = selectedLabels.join(' · ');
             const hasRoomBlock = (slot.occupied || []).some(x => x.kind === 'locked');
             if (hasRoomBlock && !canBook) button.classList.add('state-locked');
             const stateText = room?.isBookingLocked ? 'Tạm ngừng nhận đặt phòng' : selectedTime || (slot.state === 'available' ? (Number(day.bookingMode) === 1 ? 'Chọn cả ngày' : 'Còn trống') : slot.state === 'partial' && canBook ? adjustedTime : hasRoomBlock ? 'Tạm khóa' : 'Đã có khách');
+            // An empty slot whose previous guest leaves early (or whose next guest arrives late) shows "In 14:00" / "Out 16:00".
+            const stayHint = !selected && !state.selected.length && canBook && slot.state === 'available' &&
+                room?.stayExtensionPrice !== null && room?.stayExtensionPrice !== undefined && (slot.earlyCheckInUtc || slot.lateCheckOutUtc)
+                ? [slot.earlyCheckInUtc ? `In ${timeLabel(slot.earlyCheckInUtc)}` : '', slot.lateCheckOutUtc ? `Out ${timeLabel(slot.lateCheckOutUtc)}` : ''].filter(Boolean)
+                : null;
             const selectedSchedule = selected && canBook
                 ? `<span class="public-v2-selected-schedule">${selectedLabels.map(label => `<b>${label}</b>`).join('')}</span>`
+                : stayHint
+                ? `<span class="public-v2-stay-hint"><b>${stayHint.join(' · ')}</b><small>${slot.earlyCheckInUtc && slot.lateCheckOutUtc ? 'nhận sớm, trả muộn được' : slot.earlyCheckInUtc ? 'nhận sớm được' : 'trả muộn được'}</small></span>`
                 : `<span>${!canBook && (hasRoomBlock || room?.isBookingLocked) ? '' : stateText}</span>`;
             button.innerHTML = selectedSchedule;
+            if (stayHint) button.classList.add('has-stay-hint');
             const roomName = state.multi ? `${roomById(day.roomId)?.name || ''}, ` : '';
             button.title = `${roomName}${stateText}`;
-            button.setAttribute('aria-label', `${roomName}${dateLabel(day.date)}, ${slot.rateName}, ${stateText}`);
+            button.setAttribute('aria-label', `${roomName}${dateLabel(day.date)}, ${slot.rateName}, ${stateText}${stayHint ? `, ${slot.earlyCheckInUtc ? `nhận sớm từ ${timeLabel(slot.earlyCheckInUtc)}` : ''}${slot.earlyCheckInUtc && slot.lateCheckOutUtc ? ', ' : ''}${slot.lateCheckOutUtc ? `trả muộn đến ${timeLabel(slot.lateCheckOutUtc)}` : ''}` : ''}`);
             button.setAttribute('aria-pressed', String(selected));
             if (canBook) {
                 button.addEventListener('click', () => selectSlot(day, slot, button));
@@ -722,6 +751,7 @@
                     room.threeSlotDiscountEnabled = data.threeSlotDiscountEnabled === true;
                     room.threeSlotCount = data.threeSlotCount;
                     room.threeSlotDiscountPercent = data.threeSlotDiscountPercent;
+                    room.stayExtensionPrice = data.stayExtensionPricePerHalfHour ?? null;
                     state.timeZone = data.timeZoneId || state.timeZone;
                     const calendar = Array.isArray(data.calendar) ? data.calendar : [];
                     calendar.forEach(day => { day.roomId = room.id; entry.byDate.set(day.date, day); });
@@ -959,6 +989,105 @@
             }, trigger)).catch(() => {});
         }
 
+        // Bottom sheet: on-slot, early check-in (on-time or early checkout) and late checkout choices.
+        let staySheet = null;
+        function openStaySheet(room, choices, returnFocus) {
+            if (!staySheet) {
+                const shade = document.createElement('div');
+                shade.className = 'public-stay-sheet-shade';
+                shade.hidden = true;
+                shade.innerHTML = '<section class="public-stay-sheet" role="dialog" aria-modal="true" aria-labelledby="public-stay-sheet-title"><span class="public-stay-sheet-grip" aria-hidden="true"></span><header><div><h2 id="public-stay-sheet-title">Chọn giờ nhận và trả phòng</h2><p data-stay-intro></p></div><button type="button" data-stay-close aria-label="Đóng">×</button></header><div class="public-stay-options" data-stay-options role="radiogroup" aria-labelledby="public-stay-sheet-title"></div><footer><div><small data-stay-summary></small><strong data-stay-total></strong></div><button type="button" data-stay-confirm>Đặt phòng</button></footer></section>';
+                document.body.appendChild(shade);
+                staySheet = { shade, pick: null, choices: [], room: null, returnFocus: null };
+                const close = () => {
+                    shade.hidden = true;
+                    document.documentElement.classList.remove('public-stay-sheet-open');
+                    staySheet.returnFocus?.focus?.();
+                };
+                staySheet.close = close;
+                shade.querySelector('[data-stay-close]').addEventListener('click', close);
+                shade.addEventListener('pointerdown', event => { if (event.target === shade) close(); });
+                shade.addEventListener('keydown', event => { if (event.key !== 'Escape') return; event.preventDefault(); close(); });
+                shade.querySelector('[data-stay-confirm]').addEventListener('click', () => {
+                    const option = staySheet.choices.find(x => x.id === staySheet.pick.id);
+                    const out = option?.outs[staySheet.pick.out] || option?.outs[0];
+                    state.extension = option && option.id !== 'slot' && out ? { key: selectionKey(), ...out } : null;
+                    shade.hidden = true;
+                    document.documentElement.classList.remove('public-stay-sheet-open');
+                    updateSelectionBar();
+                    refreshRows();
+                    bookingModal.open(bookingUrl(staySheet.room), `${staySheet.room?.name || ''} · ${selectionSummary()}`);
+                });
+            }
+            const current = chosenExtension();
+            const selectedChoice = current
+                ? choices.find(option => option.outs.some(out => out.checkInUtc === current.checkInUtc && out.checkOutUtc === current.checkOutUtc))
+                : null;
+            staySheet.choices = choices;
+            staySheet.room = room;
+            staySheet.returnFocus = returnFocus;
+            staySheet.pick = selectedChoice
+                ? { id: selectedChoice.id, out: Math.max(0, selectedChoice.outs.findIndex(out => out.checkOutUtc === current.checkOutUtc)) }
+                : { id: choices[1]?.id || 'slot', out: 0 };
+            const first = state.selected[0].slot;
+            const last = state.selected[state.selected.length - 1].slot;
+            const intro = [];
+            if (first.earlyCheckInUtc) intro.push(`Phòng dọn xong lúc <b>${timeLabel(first.earlyCheckInUtc)}</b>, bạn có thể nhận sớm hơn giờ của khung.`);
+            if (last.lateCheckOutUtc) intro.push(`Khung sau còn trống một phần, bạn có thể ở đến <b>${timeLabel(last.lateCheckOutUtc)}</b>.`);
+            const price = Number(room?.stayExtensionPrice || 0);
+            intro.push(price > 0 ? `Ở quá thời lượng khung tính thêm ${money(price)} mỗi 30 phút (phụ thu cố định).` : 'Không tính phụ thu khi ở thêm giờ.');
+            staySheet.shade.querySelector('[data-stay-intro]').innerHTML = intro.join(' ');
+            renderStaySheet();
+            staySheet.shade.hidden = false;
+            document.documentElement.classList.add('public-stay-sheet-open');
+            staySheet.shade.querySelector('[role="radio"][aria-checked="true"]')?.focus();
+        }
+        function renderStaySheet() {
+            const { shade, choices, pick } = staySheet;
+            const savedExtension = state.extension;
+            state.extension = null;
+            const base = estimatedTotal();
+            state.extension = savedExtension;
+            const list = shade.querySelector('[data-stay-options]');
+            list.replaceChildren();
+            choices.forEach(option => {
+                const on = option.id === pick.id;
+                const out = option.outs[on ? Math.min(pick.out, option.outs.length - 1) : 0];
+                const card = element('button', `public-stay-option${on ? ' is-on' : ''}`);
+                card.type = 'button';
+                card.setAttribute('role', 'radio');
+                card.setAttribute('aria-checked', String(on));
+                card.innerHTML = '<i aria-hidden="true"></i><span class="public-stay-option-body"><small></small><span class="public-stay-times"><span><em>NHẬN</em><strong data-in></strong></span><span aria-hidden="true">→</span><span><em>TRẢ</em><strong data-out></strong></span><span class="public-stay-duration"></span></span></span><span class="public-stay-price"><strong></strong><small></small></span>';
+                card.querySelector('.public-stay-option-body > small').textContent = option.title;
+                card.querySelector('[data-in]').textContent = timeLabel(out.checkInUtc);
+                card.querySelector('[data-out]').textContent = timeLabel(out.checkOutUtc);
+                card.querySelector('.public-stay-duration').textContent = out.duration;
+                card.querySelector('.public-stay-price strong').textContent = money(base + out.fee);
+                card.querySelector('.public-stay-price small').textContent = out.fee > 0 ? `+${money(out.fee)}` : 'Giá khung';
+                card.addEventListener('click', () => { staySheet.pick = { id: option.id, out: on ? pick.out : 0 }; renderStaySheet(); shade.querySelector('[role="radio"][aria-checked="true"]')?.focus(); });
+                list.appendChild(card);
+                if (on && option.outs.length > 1) {
+                    const chips = element('div', 'public-stay-outs');
+                    chips.appendChild(element('span', null, 'Trả phòng lúc'));
+                    const row = element('div');
+                    option.outs.forEach((item, index) => {
+                        const chip = element('button', `public-stay-out${index === pick.out ? ' is-on' : ''}`, `${timeLabel(item.checkOutUtc)} · ${option.id === 'late' ? (item.fee > 0 ? `+${money(item.fee)}` : 'giá khung') : item.duration}`);
+                        chip.type = 'button';
+                        chip.setAttribute('aria-pressed', String(index === pick.out));
+                        chip.addEventListener('click', () => { staySheet.pick = { id: option.id, out: index }; renderStaySheet(); });
+                        row.appendChild(chip);
+                    });
+                    chips.appendChild(row);
+                    list.appendChild(chips);
+                }
+            });
+            const option = choices.find(x => x.id === pick.id) || choices[0];
+            const out = option.outs[Math.min(pick.out, option.outs.length - 1)];
+            const firstDate = state.selected[0].date;
+            shade.querySelector('[data-stay-summary]').textContent = `${dateLabel(firstDate)} · Nhận ${timeLabel(out.checkInUtc)} · Trả ${timeLabel(out.checkOutUtc)}${option.id === 'slot' ? '' : ' · giờ linh động'}`;
+            shade.querySelector('[data-stay-total]').textContent = money(base + out.fee);
+        }
+
         function resetRoom() {
             state.multi = useMultiRoomLayout();
             state.requestVersion += 1;
@@ -1079,9 +1208,11 @@
         });
         viewport.addEventListener('scroll', handleViewportScroll, { passive: true });
         host.querySelector('[data-selection-clear]').addEventListener('click', () => { state.selected = []; status.className = 'public-v2-status'; updateSelectionBar(); refreshRows(); });
-        host.querySelector('[data-selection-book]').addEventListener('click', () => {
+        host.querySelector('[data-selection-book]').addEventListener('click', event => {
             if (currentRoom()?.isBookingLocked || !state.selected.length) return;
             const room = currentRoom();
+            const choices = extensionChoices();
+            if (choices.length) { openStaySheet(room, choices, event.currentTarget); return; }
             bookingModal.open(bookingUrl(room), `${room?.name || ''} · ${selectionSummary()}`);
         });
         window.addEventListener('message', event => {

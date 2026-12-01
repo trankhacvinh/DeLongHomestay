@@ -14,7 +14,13 @@ public sealed record BookingScheduleDisplay(bool IsFlexibleTime, bool IsMixedSlo
         if (type != BookingType.TimeSlot) return new(false, false);
         var snapshots = segments.OrderBy(x => x.Start).ToList();
         if (snapshots.Count > 0 && snapshots[0].Start == checkInUtc && snapshots[^1].End == checkOutUtc)
-            return new(false, snapshots.Count > 1);
+        {
+            // Web early check-in / late checkout keep the slot snapshot but start or end outside the
+            // slot times, so they show as flexible time. Without presets the snapshot is trusted as is.
+            var offPreset = presets.Count > 0 &&
+                            (!presets.Any(x => x.Start == checkInUtc) || !presets.Any(x => x.End == checkOutUtc));
+            return new(offPreset, snapshots.Count > 1);
+        }
         var ordered = presets.Distinct().OrderBy(x => x.Start).ThenBy(x => x.End).ToList();
         if (ordered.Any(x => x.Start == checkInUtc && x.End == checkOutUtc)) return new(false, false);
         // A full sequence may include the normal cleaning gaps between presets. A partial

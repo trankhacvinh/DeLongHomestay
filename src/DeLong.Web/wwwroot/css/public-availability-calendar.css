@@ -202,3 +202,46 @@
     .public-v2-head-photo em{display:none}
 }
 @media(prefers-reduced-motion:reduce){.public-v2-head-room.is-flash{animation:none}.public-v2-roomchip{transition:none}}
+/* Early check-in / late checkout: "In 14:00" hint on empty slots and the choice sheet. */
+.public-v2-slot-bar.has-stay-hint{background:#eaf5ee;box-shadow:inset 0 0 0 1.5px #3c7f5f}
+.public-v2-slot-bar.has-stay-hint:hover{background:#dcefe3}
+.public-v2-slot-bar .public-v2-stay-hint{position:absolute;inset:0;width:auto;height:auto;margin:0;padding:0 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;overflow:hidden;clip:auto;white-space:nowrap;border:0;color:#1f6b46;line-height:1.05}
+.public-v2-slot-bar .public-v2-stay-hint b{font-size:clamp(9px,.8vw,11px);font-weight:850;font-variant-numeric:tabular-nums}
+.public-v2-slot-bar .public-v2-stay-hint small{position:static;width:auto;height:auto;margin:0;clip:auto;overflow:hidden;text-overflow:ellipsis;max-width:100%;font-size:8px;font-weight:650;color:#2f7a55}
+@media(max-width:760px){.public-v2-slot-bar .public-v2-stay-hint b{font-size:9px}.public-v2-slot-bar .public-v2-stay-hint small{font-size:7px}}
+html.public-stay-sheet-open{overflow:hidden}
+.public-stay-sheet-shade{position:fixed;inset:0;z-index:1200;display:flex;align-items:flex-end;justify-content:center;background:rgba(18,41,43,.42)}
+.public-stay-sheet-shade[hidden]{display:none}
+.public-stay-sheet{box-sizing:border-box;width:min(560px,100%);max-height:92dvh;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:10px 16px max(16px,env(safe-area-inset-bottom));border-top:2px solid #12292b;border-radius:22px 22px 0 0;background:#fffdf8;color:#12292b;box-shadow:0 -12px 30px rgba(18,41,43,.18);font-family:inherit}
+.public-stay-sheet-grip{align-self:center;width:44px;height:5px;border-radius:3px;background:#d8d1c4}
+.public-stay-sheet header{display:flex;align-items:flex-start;gap:12px}.public-stay-sheet header>div{flex:1;min-width:0}
+.public-stay-sheet h2{margin:0 0 4px;font-size:17px;font-weight:800;line-height:1.25}
+.public-stay-sheet header p{margin:0;font-size:13px;line-height:1.45;color:#5a5248}.public-stay-sheet header p b{color:#12292b}
+.public-stay-sheet header button{flex:0 0 auto;width:40px;height:40px;border:1px solid #d8d1c4;border-radius:12px;background:#fff;color:#12292b;font-size:22px;line-height:1;cursor:pointer}
+.public-stay-options{display:flex;flex-direction:column;gap:8px}
+.public-stay-option{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:10px 12px;border:2px solid #d8d1c4;border-radius:14px;background:#fff;color:#12292b;font:inherit;text-align:left;cursor:pointer}
+.public-stay-option.is-on{border-color:#12292b;background:#fff6dc;box-shadow:2px 2px 0 #12292b}
+.public-stay-option>i{flex:0 0 auto;width:18px;height:18px;box-sizing:border-box;border-radius:50%;border:2px solid #a39a8c;background:#fff}
+.public-stay-option.is-on>i{border:6px solid #12292b}
+.public-stay-option-body{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
+.public-stay-option-body>small{font-size:12px;font-weight:700;color:#5a5248}
+.public-stay-times{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:#8a8174}
+.public-stay-times>span:not(.public-stay-duration){display:flex;flex-direction:column;line-height:1.1}
+.public-stay-times em{font-style:normal;font-size:10px;font-weight:700;letter-spacing:.06em;color:#5a5248}
+.public-stay-times strong{font-size:19px;font-weight:800;color:#12292b;font-variant-numeric:tabular-nums}
+.public-stay-duration{margin-left:4px;padding:2px 8px;border-radius:999px;background:#f0eadf;color:#5a5248;font-size:11px;font-weight:700}
+.public-stay-price{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:0 0 auto}
+.public-stay-price strong{font-size:14px;font-weight:800}.public-stay-price small{font-size:11px;font-weight:700;color:#8a5a12}
+.public-stay-outs{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:12px;background:#f5efe3}
+.public-stay-outs>span{font-size:12px;font-weight:700;color:#5a5248}
+.public-stay-outs>div{display:flex;gap:8px;flex-wrap:wrap}
+.public-stay-out{min-height:40px;padding:0 12px;border:2px solid #12292b;border-radius:999px;background:#fff;color:#12292b;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.public-stay-out.is-on{background:#12292b;color:#faf6ee}
+.public-stay-sheet footer{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:#12292b;color:#faf6ee}
+.public-stay-sheet footer>div{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.public-stay-sheet footer small{font-size:11px;color:#cfc8ba}
+.public-stay-sheet footer strong{font-size:20px;font-weight:800;color:#f2b35a}
+.public-stay-sheet footer button{min-height:46px;padding:0 20px;border:0;border-radius:999px;background:#f2b35a;color:#12292b;font:inherit;font-size:15px;font-weight:800;cursor:pointer}
+.public-stay-option:focus-visible,.public-stay-out:focus-visible,.public-stay-sheet button:focus-visible{outline:3px solid rgba(29,121,111,.35);outline-offset:2px}
+@media(min-width:761px){.public-stay-sheet-shade{align-items:center}.public-stay-sheet{border:2px solid #12292b;border-radius:22px}.public-stay-sheet-grip{display:none}}
+.public-v2-viewport .public-v2-slot-bar.has-stay-hint .public-v2-stay-hint small{display:block!important;height:auto!important;color:#2f7a55!important;font-size:8px!important;font-weight:650!important}

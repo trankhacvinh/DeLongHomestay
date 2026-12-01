@@ -67,8 +67,14 @@ public sealed class PublicBookingCoreV2Service(
             .SingleOrDefaultAsync(x => x.PropertyId == property.Id && x.Id == result.BookingId, cancellationToken);
         if (booking is null) return (null, new("booking_not_found", "Không tìm thấy lượt đặt vừa tạo."));
 
-        booking.ExtraAmount = validation.Surcharge;
-        booking.Note = CleanNote(request.Note);
+        // A replayed submit already set these on the first call; keep the early/late fee and note it saved.
+        if (!result.IsReplay)
+        {
+            booking.ExtraAmount = validation.Surcharge + result.StayExtensionFee;
+            booking.Note = string.Join(Environment.NewLine,
+                new[] { CleanNote(request.Note), result.StayExtensionNote }.Where(x => !string.IsNullOrWhiteSpace(x)));
+            if (booking.Note.Length == 0) booking.Note = null;
+        }
         var contactEmail = request.CustomerEmail.Trim();
         booking.ContactEmail = contactEmail;
         booking.ContactName = request.CustomerName.Trim();

@@ -72,7 +72,9 @@ public sealed record PublicAvailabilitySlotDto(
     IReadOnlyList<AvailabilityRangeDto> Free,
     DateTime? BookableStartUtc,
     DateTime? BookableEndUtc,
-    string? AvailabilityNote);
+    string? AvailabilityNote,
+    DateTime? EarlyCheckInUtc = null,
+    DateTime? LateCheckOutUtc = null);
 
 public sealed record PublicAvailabilityDayDto(
     DateOnly Date,
@@ -100,7 +102,8 @@ public sealed record PublicRoomAvailabilityDto(
     int Days,
     IReadOnlyList<PublicAvailabilityDayDto> Calendar,
     bool IsBookingLocked = false,
-    DateTime? BookingScheduleUpdatedAtUtc = null);
+    DateTime? BookingScheduleUpdatedAtUtc = null,
+    decimal? StayExtensionPricePerHalfHour = null);
 
 public sealed record AvailabilityOccupancyInput(
     Guid BookingId,
@@ -315,6 +318,9 @@ public sealed class AvailabilityIntervalService(
         const int turnoverMinutes = 30;
         var calendar = await BuildAsync(property.Id, roomId, property.TimeZoneId, from, days, turnoverMinutes, cancellationToken);
         var pricingSettings = await pricingService.GetSettingsAsync(property.Id, cancellationToken);
+        var stayExtension = await new StayExtensionSettingsStore(storagePaths).GetAsync(property.Id, cancellationToken);
+        var stayExtensionPrice = room.IsBookingLocked ? null : stayExtension.PriceFor(room.Id);
+        var nowUtc = DateTime.UtcNow;
         return new PublicRoomAvailabilityDto(
             room.Id, room.Code, room.Name, room.FullDayPricingEnabled, room.FullDayPrice, room.UseWeekdayFullDayPriceOnWeekend, room.WeekendFullDayPrice,
             pricingSettings.ThreeSlotDiscountEnabled, pricingSettings.ThreeSlotCount, pricingSettings.ThreeSlotDiscountPercent,
@@ -328,6 +334,20 @@ public sealed class AvailabilityIntervalService(
                                    (bookable.StartUtc > slot.StartUtc || bookable.EndUtc < slot.EndUtc);
                     var tooShort = bookable is not null && PublicRemainingTimePolicy.IsTooShort(slot.StartUtc, slot.EndUtc, bookable, room.PublicMinimumRemainingMinutes);
                     if (tooShort) bookable = null;
+                    DateTime? early = null, late = null;
+                    if (stayExtensionPrice is not null && bookable is not null && slot.RateType != RoomRateType.Nightly)
+                    {
+                        var timed = day.Slots.Where(x => x.RateType != RoomRateType.Nightly).OrderBy(x => x.StartUtc).ToList();
+                        var index = timed.IndexOf(slot);
+                        if (stayExtension.EarlyCheckInEnabled && bookable.StartUtc == slot.StartUtc && index > 0)
+                            early = StayExtensionPolicy.EarliestCheckIn(slot.StartUtc,
+                                new AvailabilityRangeDto(timed[index - 1].StartUtc, timed[index - 1].EndUtc),
+                                day.Occupancy, room.PublicMinimumRemainingMinutes, nowUtc);
+                        if (stayExtension.LateCheckOutEnabled && bookable.EndUtc == slot.EndUtc && index >= 0 && index < timed.Count - 1)
+                            late = StayExtensionPolicy.LatestCheckOut(slot.EndUtc,
+                                new AvailabilityRangeDto(timed[index + 1].StartUtc, timed[index + 1].EndUtc),
+                                day.Occupancy, room.PublicMinimumRemainingMinutes);
+                    }
                     return new PublicAvailabilitySlotDto(
                         slot.RateId, slot.RateName, slot.RateType, slot.Price,
                         slot.StartUtc, slot.EndUtc, tooShort ? "occupied" : slot.Projection.State, slot.Projection.OccupiedRatio,
@@ -338,7 +358,9 @@ public sealed class AvailabilityIntervalService(
                         slot.Projection.Free,
                         bookable?.StartUtc,
                         bookable?.EndUtc,
-                        tooShort ? "Khung còn lại quá ngắn để đặt online. Vui lòng chọn khung khác hoặc liên hệ Home." : adjusted ? "Thời gian được điều chỉnh theo lịch khóa phòng hoặc để dành 30 phút dọn phòng giữa hai lượt khách." : null);
+                        tooShort ? "Khung còn lại quá ngắn để đặt online. Vui lòng chọn khung khác hoặc liên hệ Home." : adjusted ? "Thời gian được điều chỉnh theo lịch khóa phòng hoặc để dành 30 phút dọn phòng giữa hai lượt khách." : null,
+                        early,
+                        late);
                 }).ToList(),
                 day.Policy.DayProfile,
                 day.Policy.SpecialDayName,
@@ -349,7 +371,8 @@ public sealed class AvailabilityIntervalService(
                     ? day.Policy.DayProfile == PricingDayProfile.Weekend && !room.UseWeekdayFullDayPriceOnWeekend
                         ? room.WeekendFullDayPrice
                         : room.FullDayPrice
-                    : null)).ToList(), room.IsBookingLocked, room.BookingScheduleUpdatedAtUtc);
+                    : null)).ToList(), room.IsBookingLocked, room.BookingScheduleUpdatedAtUtc,
+            stayExtensionPrice is not null && (stayExtension.EarlyCheckInEnabled || stayExtension.LateCheckOutEnabled) ? stayExtensionPrice : null);
     }
 
     private async Task<IReadOnlyList<AvailabilityDay>> BuildAsync(
@@ -424,7 +447,7 @@ public sealed class AvailabilityIntervalService(
                     effectivePrice += decimal.Round(effectivePrice * policy.SurchargePercent / 100m, 0, MidpointRounding.AwayFromZero);
                 slots.Add(new AvailabilitySlot(rate.Id, rate.Name, rate.Type, effectivePrice, startUtc, endUtc, projection));
             }
-            result.Add(new AvailabilityDay(date, slots, policy));
+            result.Add(new AvailabilityDay(date, slots, policy, bookings));
         }
         return result;
     }
@@ -452,5 +475,9 @@ public sealed class AvailabilityIntervalService(
         DateTime EndUtc,
         AvailabilityProjection Projection);
 
-    private sealed record AvailabilityDay(DateOnly Date, IReadOnlyList<AvailabilitySlot> Slots, PricingDayPolicy Policy);
+    private sealed record AvailabilityDay(
+        DateOnly Date,
+        IReadOnlyList<AvailabilitySlot> Slots,
+        PricingDayPolicy Policy,
+        IReadOnlyList<AvailabilityOccupancyInput> Occupancy);
 }

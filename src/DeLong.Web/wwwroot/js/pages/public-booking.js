@@ -54,6 +54,7 @@
                 effectiveCheckIn: initial.effectiveCheckIn || null,
                 effectiveCheckOut: initial.effectiveCheckOut || null,
                 scheduleNote: initial.scheduleNote || '',
+                stayExtension: initial.stayExtension || null,
                 today,
                 date: arrival,
                 checkInDate: arrival,
@@ -129,8 +130,14 @@
             },
             voucherRoomTotal() {
                 return this.voucher.result
-                    ? Number(this.voucher.result.totalAfterDiscount || 0)
-                    : this.roomAmountBeforeVoucher;
+                    ? Number(this.voucher.result.totalAfterDiscount || 0) + this.stayExtensionFee
+                    : this.roomAmountBeforeVoucher + this.stayExtensionFee;
+            },
+            // Early check-in / late checkout fee is a fixed surcharge, outside the voucher discount.
+            stayExtensionFee() {
+                return this.bookingType === 0 && this.embeddedSlotSelection && this.stayExtension
+                    ? Math.max(0, Number(this.stayExtension.fee || 0))
+                    : 0;
             },
             selectedSlotDetails() {
                 if (!this.embeddedSlotSelection || !this.selectedRoom) return [];
@@ -543,6 +550,8 @@
                         rateId: this.selectedRate.id,
                         stayDate: this.bookingType === 0 ? this.date : '',
                         slots: this.bookingType === 0 && this.embeddedSlotSelection ? this.selectedSlots : [],
+                        requestedCheckInUtc: this.bookingType === 0 && this.embeddedSlotSelection && this.stayExtension ? this.stayExtension.checkInUtc : null,
+                        requestedCheckOutUtc: this.bookingType === 0 && this.embeddedSlotSelection && this.stayExtension ? this.stayExtension.checkOutUtc : null,
                         checkInDate: this.bookingType === 1 ? this.checkInDate : '',
                         checkOutDate: this.bookingType === 1 ? this.checkOutDate : '',
                         customerName: this.form.customerName,
