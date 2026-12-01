@@ -1,5 +1,5 @@
 /* Calendar V2: view switch, desktop quick room picker and the multi-room overview grid. */
-.calendar-v2-modebar{display:inline-grid;grid-template-columns:1fr 1fr;gap:4px;justify-self:start;padding:4px;border:1px solid #d7e3e0;border-radius:14px;background:#f3f8f7}
+.calendar-v2-modebar{display:inline-grid;grid-template-columns:repeat(3,1fr);gap:4px;justify-self:start;padding:4px;border:1px solid #d7e3e0;border-radius:14px;background:#f3f8f7}
 .calendar-v2-modebar button{min-height:40px;padding:8px 16px;border:0;border-radius:10px;background:transparent;color:#28504f;font-weight:700;font-size:13px;cursor:pointer}
 .calendar-v2-modebar button[aria-pressed="true"]{background:#15585c;color:#fff;box-shadow:0 2px 8px rgba(21,88,92,.25)}
 

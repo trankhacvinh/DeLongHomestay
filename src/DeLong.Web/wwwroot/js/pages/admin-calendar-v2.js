@@ -103,8 +103,9 @@
     panel.className = 'calendar-v2-panel';
     panel.dataset.calendarV2Panel = 'true';
     panel.innerHTML = [
-        '<div class="calendar-v2-modebar" role="group" aria-label="Kiểu xem lịch"><button type="button" data-v2-mode="room" aria-pressed="true">Từng phòng</button><button type="button" data-v2-mode="overview" aria-pressed="false">Tổng quan<span class="calendar-v2-mode-long"> tất cả phòng</span></button></div>',
+        '<div class="calendar-v2-modebar" role="group" aria-label="Kiểu xem lịch"><button type="button" data-v2-mode="room" aria-pressed="true">Từng phòng</button><button type="button" data-v2-mode="overview" aria-pressed="false">Tổng quan<span class="calendar-v2-mode-long"> tất cả phòng</span></button><button type="button" data-v2-mode="free" aria-pressed="false">Phòng trống</button></div>',
         '<div class="calendar-v2-overview-host" data-v2-overview hidden></div>',
+        '<div class="calendar-v2-overview-host calendar-v2-free-host" data-v2-free hidden></div>',
         '<div class="calendar-v2-roombar">',
         '  <button class="calendar-v2-nav" type="button" data-v2-room-prev aria-label="Phòng trước">‹</button>',
         '  <div class="calendar-v2-roomtitle"><small>PHÒNG</small><strong data-v2-room-name>—</strong><span data-v2-room-meta></span><span data-v2-room-lock-details></span><button class="btn btn-light btn-sm" type="button" data-v2-room-lock hidden>Khóa phòng</button></div>',
@@ -610,7 +611,7 @@
     }
 
     async function refresh(reason) {
-        if (state.mode === 'overview') return;
+        if (state.mode !== 'room') return;
         if (state.loading) {
             state.queued = true;
             state.queuedReason = reason || 'queued';
@@ -897,20 +898,36 @@
         return overview;
     }
 
+    // "Phòng trống": read-only list of free times per room for advising guests (admin-calendar-free.js).
+    const freeHost = panel.querySelector('[data-v2-free]');
+    let freeView = null;
+    function createFreeView() {
+        if (!freeView && window.DeLongCalendarFree) freeView = window.DeLongCalendarFree.create(freeHost, { today });
+        return freeView;
+    }
+
     function setMode(mode, persist) {
-        state.mode = mode === 'overview' && window.DeLongCalendarOverview ? 'overview' : 'room';
-        panel.classList.toggle('is-overview', state.mode === 'overview');
-        root.classList.toggle('calendar-v2-overview-mode', state.mode === 'overview');
+        state.mode = mode === 'overview' && window.DeLongCalendarOverview ? 'overview'
+            : mode === 'free' && window.DeLongCalendarFree ? 'free'
+            : 'room';
+        // Both multi-room views hide the single-room calendar; the free list also hides the colour legend.
+        panel.classList.toggle('is-overview', state.mode !== 'room');
+        panel.classList.toggle('is-free', state.mode === 'free');
+        root.classList.toggle('calendar-v2-overview-mode', state.mode !== 'room');
         overviewHost.hidden = state.mode !== 'overview';
+        freeHost.hidden = state.mode !== 'free';
         panel.querySelectorAll('[data-v2-mode]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.v2Mode === state.mode)));
         if (persist) { try { localStorage.setItem(modeStorageKey, state.mode); } catch { } }
         const url = new URL(window.location.href);
         url.searchParams.set('view', state.mode);
         window.history.replaceState(null, '', url);
+        if (state.mode !== 'overview') overview?.deactivate();
+        if (state.mode !== 'free') freeView?.deactivate();
         if (state.mode === 'overview') {
             createOverview()?.activate();
+        } else if (state.mode === 'free') {
+            createFreeView()?.activate();
         } else {
-            overview?.deactivate();
             state.renderedView = '';
             refresh('mode');
             scheduleRoomStatus(200);
@@ -919,10 +936,10 @@
 
     function initialMode() {
         const requested = pageQuery.get('view');
-        if (requested === 'overview' || requested === 'room') return requested;
+        if (['overview', 'room', 'free'].includes(requested)) return requested;
         try {
             const saved = localStorage.getItem(modeStorageKey);
-            if (saved === 'overview' || saved === 'room') return saved;
+            if (['overview', 'room', 'free'].includes(saved)) return saved;
         } catch { }
         // Phones open on the overview, desktops on the single-room view with the quick picker.
         return window.matchMedia('(max-width: 760px)').matches ? 'overview' : 'room';
