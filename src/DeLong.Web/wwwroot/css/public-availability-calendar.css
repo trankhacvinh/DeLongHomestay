@@ -237,11 +237,19 @@ html.public-stay-sheet-open{overflow:hidden}
 .public-stay-outs>div{display:flex;gap:8px;flex-wrap:wrap}
 .public-stay-out{min-height:40px;padding:0 12px;border:2px solid #12292b;border-radius:999px;background:#fff;color:#12292b;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .public-stay-out.is-on{background:#12292b;color:#faf6ee}
-.public-stay-sheet footer{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:#12292b;color:#faf6ee}
-.public-stay-sheet footer>div{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
-.public-stay-sheet footer small{font-size:11px;color:#cfc8ba}
-.public-stay-sheet footer strong{font-size:20px;font-weight:800;color:#f2b35a}
-.public-stay-sheet footer button{min-height:46px;padding:0 20px;border:0;border-radius:999px;background:#f2b35a;color:#12292b;font:inherit;font-size:15px;font-weight:800;cursor:pointer}
+.public-stay-sheet footer{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px 12px;padding:12px 14px 14px;border-radius:16px;background:#12292b;color:#faf6ee}
+.public-stay-footer-info{display:flex;flex-direction:column;gap:6px;min-width:0}
+.public-stay-footer-info>small{font-size:12px;font-weight:600;color:#cfc8ba}
+.public-stay-footer-times{display:flex;align-items:center;gap:10px}
+.public-stay-footer-times>span{display:flex;flex-direction:column;line-height:1.05}
+.public-stay-footer-times em{font-style:normal;font-size:10px;font-weight:700;letter-spacing:.08em;color:#cfc8ba}
+.public-stay-footer-times b{font-size:24px;font-weight:800;color:#fff;font-variant-numeric:tabular-nums}
+.public-stay-footer-times small{font-size:10px;color:#cfc8ba}
+.public-stay-footer-times i{font-style:normal;font-size:20px;color:#f2b35a}
+.public-stay-footer-total{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.public-stay-footer-total small{font-size:11px;color:#cfc8ba}
+.public-stay-footer-total strong{font-size:20px;font-weight:800;color:#f2b35a;white-space:nowrap}
+.public-stay-sheet footer button{grid-column:1/-1;min-height:48px;padding:0 20px;border:0;border-radius:999px;background:#f2b35a;color:#12292b;font:inherit;font-size:16px;font-weight:800;cursor:pointer}
 .public-stay-option:focus-visible,.public-stay-out:focus-visible,.public-stay-sheet button:focus-visible{outline:3px solid rgba(29,121,111,.35);outline-offset:2px}
 @media(min-width:761px){.public-stay-sheet-shade{align-items:center}.public-stay-sheet{border:2px solid #12292b;border-radius:22px}.public-stay-sheet-grip{display:none}}
 .public-v2-viewport .public-v2-slot-bar.has-stay-hint .public-v2-stay-hint small{display:block!important;height:auto!important;color:#2f7a55!important;font-size:8px!important;font-weight:650!important}

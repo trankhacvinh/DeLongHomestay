@@ -996,7 +996,7 @@
                 const shade = document.createElement('div');
                 shade.className = 'public-stay-sheet-shade';
                 shade.hidden = true;
-                shade.innerHTML = '<section class="public-stay-sheet" role="dialog" aria-modal="true" aria-labelledby="public-stay-sheet-title"><span class="public-stay-sheet-grip" aria-hidden="true"></span><header><div><h2 id="public-stay-sheet-title">Chọn giờ nhận và trả phòng</h2><p data-stay-intro></p></div><button type="button" data-stay-close aria-label="Đóng">×</button></header><div class="public-stay-options" data-stay-options role="radiogroup" aria-labelledby="public-stay-sheet-title"></div><footer><div><small data-stay-summary></small><strong data-stay-total></strong></div><button type="button" data-stay-confirm>Đặt phòng</button></footer></section>';
+                shade.innerHTML = '<section class="public-stay-sheet" role="dialog" aria-modal="true" aria-labelledby="public-stay-sheet-title"><span class="public-stay-sheet-grip" aria-hidden="true"></span><header><div><h2 id="public-stay-sheet-title">Chọn giờ nhận và trả phòng</h2><p data-stay-intro></p></div><button type="button" data-stay-close aria-label="Đóng">×</button></header><div class="public-stay-options" data-stay-options role="radiogroup" aria-labelledby="public-stay-sheet-title"></div><footer><div class="public-stay-footer-info"><small data-stay-summary></small><span class="public-stay-footer-times"><span><em>NHẬN</em><b data-stay-in></b><small data-stay-in-date></small></span><i aria-hidden="true">→</i><span><em>TRẢ</em><b data-stay-out></b><small data-stay-out-date></small></span></span></div><div class="public-stay-footer-total"><small>Tổng tiền</small><strong data-stay-total></strong></div><button type="button" data-stay-confirm>Đặt phòng</button></footer></section>';
                 document.body.appendChild(shade);
                 staySheet = { shade, pick: null, choices: [], room: null, returnFocus: null };
                 const close = () => {
@@ -1083,8 +1083,13 @@
             });
             const option = choices.find(x => x.id === pick.id) || choices[0];
             const out = option.outs[Math.min(pick.out, option.outs.length - 1)];
-            const firstDate = state.selected[0].date;
-            shade.querySelector('[data-stay-summary]').textContent = `${dateLabel(firstDate)} · Nhận ${timeLabel(out.checkInUtc)} · Trả ${timeLabel(out.checkOutUtc)}${option.id === 'slot' ? '' : ' · giờ linh động'}`;
+            const shortDate = value => dateLabel(localDateKey(new Date(value), state.timeZone)).replace(' - ', ' ');
+            shade.querySelector('[data-stay-summary]').textContent = `Bạn ở ${out.duration}${option.id === 'slot' ? ', đúng khung giờ' : ', giờ linh động'}`;
+            shade.querySelector('[data-stay-in]').textContent = timeLabel(out.checkInUtc);
+            shade.querySelector('[data-stay-out]').textContent = timeLabel(out.checkOutUtc);
+            shade.querySelector('[data-stay-in-date]').textContent = shortDate(out.checkInUtc);
+            shade.querySelector('[data-stay-out-date]').textContent = shortDate(out.checkOutUtc);
+            shade.querySelector('[data-stay-confirm]').textContent = `Đặt ${timeLabel(out.checkInUtc)} – ${timeLabel(out.checkOutUtc)}`;
             shade.querySelector('[data-stay-total]').textContent = money(base + out.fee);
         }
 
