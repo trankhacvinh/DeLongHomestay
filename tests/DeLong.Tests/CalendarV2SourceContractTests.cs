@@ -83,7 +83,9 @@ public sealed class CalendarV2SourceContractTests
         Assert.Contains("range?.customerName", source, StringComparison.Ordinal);
         Assert.Contains("range?.customerPhone", source, StringComparison.Ordinal);
         Assert.Contains("calendar-v2-booking-guest", source, StringComparison.Ordinal);
-        Assert.Contains("if (guestText && !continuesLeft)", source, StringComparison.Ordinal);
+        // The first piece of a stay carries its real time and the guest (e.g. "11:00–14:00 · Thắng · 0939…").
+        Assert.Contains("&& !continuesLeft) segment.appendChild(bookingLabel(range, guestText))", source, StringComparison.Ordinal);
+        Assert.Contains("time.textContent = stayTimeText(range)", source, StringComparison.Ordinal);
         Assert.Contains("label.textContent = guestText", source, StringComparison.Ordinal);
         Assert.Contains(".calendar-v2-booking-guest", styles, StringComparison.Ordinal);
     }
