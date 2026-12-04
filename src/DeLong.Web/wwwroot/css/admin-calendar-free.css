@@ -95,6 +95,16 @@ tr.today .cal-fr-cell{background-color:#f6fbfa}
 .cal-fr-win.from-before .cal-fr-text b::before{content:"↳ "}
 .cal-fr-win.from-before{background:#f2f7f4}
 
+/* Real-time indicator and the "now" line on today's row. */
+.cal-free-live{display:flex;align-items:center;gap:6px;font-size:12px;color:#2f6f50;font-weight:600}
+.cal-free-live i{width:8px;height:8px;border-radius:50%;background:#2fa36b;box-shadow:0 0 0 0 rgba(47,163,107,.5);animation:cal-free-pulse 2s infinite}
+.cal-free-live.is-stale{color:#8a5a12}
+.cal-free-live.is-stale i{background:#d39b3c;animation:none}
+@keyframes cal-free-pulse{0%{box-shadow:0 0 0 0 rgba(47,163,107,.45)}70%{box-shadow:0 0 0 7px rgba(47,163,107,0)}100%{box-shadow:0 0 0 0 rgba(47,163,107,0)}}
+.cal-fr-cell.has-now{position:relative}
+.cal-fr-now{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#d64545;z-index:2;pointer-events:none}
+.cal-fr-now::before{content:"";position:absolute;top:-1px;left:-3px;width:8px;height:8px;border-radius:50%;background:#d64545}
+
 @media(max-width:760px){
     .calendar-v2-modebar button{padding:6px 6px}
     .cal-free-filters{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}

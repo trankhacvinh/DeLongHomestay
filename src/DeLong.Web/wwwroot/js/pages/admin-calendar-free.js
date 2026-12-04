@@ -23,6 +23,9 @@
     const MAX_WIDTH = 260;
     const ROOM_COLORS = ['#C97B6B', '#2F5D6B', '#7A8F3C', '#8A5A9E', '#B8873A', '#3D7F8F', '#A35468', '#4F6FA8', '#6B7F5C', '#9A6B3F'];
     const MINUTE = 60000;
+    // Fallback refresh when no push arrives (other branches beyond the stream cap, dropped connections).
+    const POLL_MS = 20000;
+    const MAX_EXTRA_STREAMS = 3;
     const QUARTER = 15 * MINUTE;
 
     function parseKey(key) {
@@ -91,6 +94,11 @@
     // "Now" rounded up to the next quarter hour (11:57 → 12:00): time already past is not on offer.
     function roundedNow(now) {
         return Math.ceil((now ?? Date.now()) / QUARTER) * QUARTER;
+    }
+    // Today's date on this device (not UTC: at 06:00 in Vietnam UTC is still yesterday).
+    function localToday() {
+        const date = new Date();
+        return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
     }
     function roomColor(index) { return ROOM_COLORS[index % ROOM_COLORS.length]; }
 
@@ -238,7 +246,7 @@
     function create(host, options) {
         options = options || {};
         const prefs = readPrefs();
-        const today = options.today || toKey(new Date());
+        let today = options.today || localToday();
         const state = {
             view: prefs.view === 'list' ? 'list' : 'grid',
             date: today,
@@ -251,7 +259,10 @@
             active: false,
             serial: 0,
             pollTimer: null,
-            changeTimer: null
+            clockTimer: null,
+            changeTimer: null,
+            streams: new Map(),
+            loadedAt: 0
         };
 
         host.innerHTML = [
@@ -270,6 +281,7 @@
             '    <button type="button" class="cal-free-copy-all" data-free-copy-all>Sao chép cả ngày</button>',
             '  </div>',
             '</div>',
+            '<div class="cal-free-live" data-free-live aria-live="off"><i></i><span data-free-live-text>Đang kết nối…</span></div>',
             '<div class="cal-free-status" data-free-status role="status"></div>',
             '<div class="cal-free-viewport" data-free-viewport tabindex="0" aria-label="Lịch phòng trống. Mỗi thanh xanh là một khoảng phòng còn trống."></div>',
             '<div class="cal-free-list" data-free-list></div>',
@@ -466,6 +478,14 @@
                             td.appendChild(line);
                         });
                     }
+                    // Today's row: a red line at the current time, so staff see at a glance what is already past.
+                    if (date === today && row?.start != null && Date.now() > row.start && Date.now() < row.end) {
+                        const marker = el('span', 'cal-fr-now');
+                        marker.style.left = `${(Date.now() - row.start) / (row.end - row.start) * 100}%`;
+                        marker.title = `Bây giờ ${timeText(Date.now(), item.property.timeZoneId)}`;
+                        td.classList.add('has-now');
+                        td.appendChild(marker);
+                    }
                     tr.appendChild(td);
                 });
                 tbody.appendChild(tr);
@@ -599,6 +619,9 @@
                 }
                 if (serial !== state.serial || view !== state.view) return;
                 state.data = data;
+                state.loadedAt = Date.now();
+                syncStreams();
+                renderLive();
                 renderScope();
                 if (view === 'grid') { buildGrid(); renderGrid(); }
                 else renderList();
@@ -639,12 +662,83 @@
         scopeSelect.addEventListener('change', () => { state.scope = scopeSelect.value; savePrefs(); load('scope'); });
         onlyBox.addEventListener('change', () => { state.onlyFree = onlyBox.checked; savePrefs(); renderList(); });
 
-        document.addEventListener('delong:operations-change', () => {
+        // ---- real time ------------------------------------------------------------------------
+        // 1. Any booking, cancel, check-out or room lock pushed by the server reloads within a moment.
+        //    The page itself listens to its own branch; this view also listens to the other branches it
+        //    shows (at most a few extra connections), so "Tất cả chi nhánh" is live too.
+        // 2. Every minute the windows are recomputed against the clock: time that has passed drops off,
+        //    a window that falls under 2 hours disappears, and the red "now" line moves.
+        // 3. A short poll and a reload when the phone comes back to the page catch anything missed.
+        function scheduleRealtime() {
             if (!state.active) return;
             clearTimeout(state.changeTimer);
-            state.changeTimer = setTimeout(() => load('realtime'), 600);
-        });
+            state.changeTimer = setTimeout(() => load('realtime'), 300);
+        }
+        document.addEventListener('delong:operations-change', scheduleRealtime);
         document.addEventListener('visibilitychange', () => { if (!document.hidden && state.active) load('realtime'); });
+        global.addEventListener?.('focus', () => { if (state.active && Date.now() - state.loadedAt > 5000) load('realtime'); });
+
+        function pagePropertyId() {
+            try { return JSON.parse(document.getElementById('calendar-page-data')?.textContent || '{}').propertyId || ''; } catch { return ''; }
+        }
+        function syncStreams() {
+            if (!state.active || typeof EventSource === 'undefined') return;
+            const own = String(pagePropertyId()).toLowerCase();
+            const wanted = (state.data?.properties || []).map(property => String(property.id))
+                .filter(id => id.toLowerCase() !== own).slice(0, MAX_EXTRA_STREAMS);
+            state.streams.forEach((source, id) => { if (!wanted.includes(id)) { source.close(); state.streams.delete(id); } });
+            wanted.forEach(id => {
+                if (state.streams.has(id)) return;
+                const source = new EventSource(`/api/admin/properties/${encodeURIComponent(id)}/operations/stream`);
+                source.addEventListener('operations', scheduleRealtime);
+                state.streams.set(id, source);
+            });
+        }
+        function closeStreams() {
+            state.streams.forEach(source => source.close());
+            state.streams.clear();
+        }
+
+        function renderLive() {
+            const box = $('[data-free-live]');
+            const text = $('[data-free-live-text]');
+            if (!state.loadedAt) return;
+            const tz = state.data?.properties?.[0]?.timeZoneId;
+            const clock = value => tz ? timeText(value, tz) : new Date(value).toTimeString().slice(0, 5);
+            const stale = Date.now() - state.loadedAt > POLL_MS * 3;
+            box.classList.toggle('is-stale', stale);
+            text.textContent = stale
+                ? `Mất kết nối, dữ liệu lúc ${clock(state.loadedAt)} · đang thử lại`
+                : `Trực tiếp · bây giờ ${clock(Date.now())} · cập nhật lúc ${clock(state.loadedAt)}`;
+        }
+
+        function tick() {
+            if (!state.active) return;
+            const tz = state.data?.properties?.[0]?.timeZoneId;
+            const current = tz ? dateKeyIn(Date.now(), tz) : localToday();
+            if (current > today) {
+                // Past midnight: the first row moves on to the new day.
+                const followToday = state.from === today;
+                today = current;
+                if (followToday || state.from < today) state.from = today;
+                if (state.date < today) state.date = today;
+                syncView();
+                if (state.view === 'list') renderDays();
+                load('date');
+                return;
+            }
+            if (state.data) {
+                if (state.view === 'grid') { buildGrid(); renderGrid(); }
+                else renderList();
+            }
+            renderLive();
+        }
+        function startClock() {
+            clearTimeout(state.clockTimer);
+            // Tick on the minute boundary so the times shown change together with the phone's clock.
+            const wait = MINUTE - (Date.now() % MINUTE) + 50;
+            state.clockTimer = setTimeout(() => { tick(); startClock(); }, wait);
+        }
 
         function activate() {
             if (state.active) return;
@@ -653,12 +747,16 @@
             if (state.view === 'list') renderDays();
             load('activate');
             clearInterval(state.pollTimer);
-            state.pollTimer = setInterval(() => { if (!document.hidden) load('poll'); }, 45000);
+            state.pollTimer = setInterval(() => { if (!document.hidden) load('poll'); }, POLL_MS);
+            startClock();
         }
         function deactivate() {
             state.active = false;
             clearInterval(state.pollTimer);
+            clearTimeout(state.clockTimer);
             state.pollTimer = null;
+            state.clockTimer = null;
+            closeStreams();
         }
 
         return { activate, deactivate };
