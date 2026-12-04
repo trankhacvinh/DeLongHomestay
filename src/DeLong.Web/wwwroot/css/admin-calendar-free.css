@@ -43,10 +43,72 @@
 .cal-free-empty{font-size:13px;color:#7a8b88}
 .cal-free-none{margin:8px 0;padding:18px;border:1px dashed #c9d6d3;border-radius:12px;text-align:center;color:#5f716e;font-size:14px}
 .cal-free-note{margin:0;font-size:11px;color:#7a8b88}
+
+/* Top row: Lịch / Danh sách switch and the branch picker. */
+.cal-free-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.cal-free-view{display:flex;padding:2px;border:1px solid #d7e3e0;border-radius:10px;background:#f3f8f7}
+.cal-free-view button{min-height:36px;padding:4px 16px;border:0;border-radius:8px;background:transparent;color:#28504f;font-weight:700;font-size:13px;cursor:pointer}
+.cal-free-view button[aria-pressed="true"]{background:#15585c;color:#fff}
+.cal-free-grid-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.cal-free-grid-tools[hidden],.cal-free-toolbar[hidden],.cal-free-viewport[hidden],.cal-free-list[hidden]{display:none!important}
+.cal-free-range,.cal-free-zoom{display:flex;align-items:center;gap:6px}
+.cal-free-range strong{min-width:112px;text-align:center;font-size:14px;color:#153d3e;white-space:nowrap}
+.cal-free-grid-tools button{min-height:38px;min-width:38px;padding:4px 12px;border:1px solid #d7e3e0;border-radius:10px;background:#fff;color:#153d3e;font-weight:700;font-size:13px;cursor:pointer}
+.cal-free-grid-tools button:disabled{opacity:.4;cursor:default}
+.cal-free-arrow{font-size:20px!important;line-height:1;padding:0!important}
+
+/* Lịch: day rows × room columns like "Tổng quan". Each free window is a line with a green bar
+   placed at its time of day and the full "từ → đến" text on top, so it reads at any width. */
+.cal-free-viewport{--fr-w:150px;--fr-day:76px;position:relative;max-height:min(76vh,900px);overflow:auto;overscroll-behavior:contain;border:1px solid #cfdcd9;border-radius:14px;background:#fff;-webkit-overflow-scrolling:touch;outline:none}
+.cal-free-viewport:focus-visible{box-shadow:0 0 0 3px rgba(21,88,92,.25)}
+.cal-fr-table{border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:12px;width:max-content;min-width:100%}
+.cal-fr-table th,.cal-fr-table td{border-right:1px solid #e3eae8;border-bottom:1px solid #e3eae8;padding:0}
+.cal-fr-table thead th{position:sticky;top:0;z-index:3;height:42px}
+.cal-fr-corner{left:0;z-index:5!important;width:var(--fr-day);min-width:var(--fr-day);max-width:var(--fr-day);background:#e4ebe9;color:#1d3a3a;font-size:12px}
+.cal-fr-room{width:var(--fr-w);min-width:var(--fr-w);max-width:var(--fr-w);padding:0 6px!important;background:var(--room-color,#2f5d6b);color:#fff;border-right:2px solid #fff!important;line-height:1.15;overflow:hidden}
+.cal-fr-room-name{display:block;font-weight:800;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal-fr-room small{display:block;font-size:10px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal-fr-day{position:sticky;left:0;z-index:2;width:var(--fr-day);min-width:var(--fr-day);max-width:var(--fr-day);background:#f3f6f5;color:#8a2f2f;text-align:center;line-height:1.15;border-right:2px solid #cfdcd9!important}
+.cal-fr-day b{display:block;font-size:12px}
+.cal-fr-day small{display:block;font-size:11px;font-weight:700;color:#4f6461}
+tr.weekend .cal-fr-day{background:#fbf1ef}
+tr.today .cal-fr-day{background:#15585c;color:#fff}
+tr.today .cal-fr-day small{color:#d9eeea}
+tr.today .cal-fr-cell{background-color:#f6fbfa}
+.cal-fr-cell{vertical-align:top;height:40px;padding:3px!important;background:#fff}
+.cal-fr-cell.group-start,.cal-fr-room.group-start{border-left:6px solid #9fb5b0!important}
+.cal-fr-cell.is-full{background:#fafbfb}
+.cal-fr-cell.is-missing{background:repeating-linear-gradient(135deg,#f6f8f7 0 6px,#eef2f1 6px 12px)}
+.cal-fr-cell.is-locked{background:repeating-linear-gradient(135deg,#fff 0 8px,#f0f2f5 8px 16px)}
+.cal-fr-empty{display:block;padding:9px 4px;text-align:center;font-size:11px;color:#9aa8a5}
+.cal-fr-win{position:relative;display:block;width:100%;min-height:34px;margin:0 0 3px;padding:0;border:0;border-radius:7px;background:#eef6f2;cursor:pointer;overflow:hidden;text-align:left;-webkit-tap-highlight-color:rgba(21,88,92,.15)}
+.cal-fr-win:last-child{margin-bottom:0}
+.cal-fr-win:hover{background:#e2f1ea}
+.cal-fr-win:focus-visible{outline:2px solid #15585c;outline-offset:1px}
+.cal-fr-bar{position:absolute;top:0;bottom:0;background:#9fd8bb;border-radius:7px;box-shadow:inset 0 0 0 1px #5fb48a}
+/* A window that carries on from the row above / into the row below gets a flat edge, like the arrows in a timeline. */
+.cal-fr-win.from-before .cal-fr-bar{border-top-left-radius:0;border-bottom-left-radius:0}
+.cal-fr-win.goes-on .cal-fr-bar{border-top-right-radius:0;border-bottom-right-radius:0;clip-path:polygon(0 0,calc(100% - 7px) 0,100% 50%,calc(100% - 7px) 100%,0 100%)}
+.cal-fr-text{position:relative;display:grid;gap:0;padding:3px 6px;line-height:1.15;pointer-events:none}
+.cal-fr-text b{font-size:12px;font-weight:800;color:#0e4a31;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 0 3px rgba(255,255,255,.9)}
+.cal-fr-text small{font-size:10px;font-weight:700;color:#2f6f50}
+.cal-fr-win.from-before .cal-fr-text b::before{content:"↳ "}
+.cal-fr-win.from-before{background:#f2f7f4}
+
 @media(max-width:760px){
     .calendar-v2-modebar button{padding:6px 6px}
     .cal-free-filters{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
     .cal-free-scope{grid-column:1 / -1}
     .cal-free-scope select{width:100%;min-height:36px}
     .cal-free-copy-all{min-height:36px}
+    .cal-free-top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px}
+    .cal-free-view button{min-height:32px;padding:4px 12px}
+    .cal-free-scope{grid-column:auto}
+    .cal-free-grid-tools button{min-height:34px;min-width:34px;padding:4px 10px}
+    .cal-free-range strong{min-width:96px;font-size:13px}
+    .cal-free-viewport{--fr-day:50px;max-height:calc(100dvh - 230px);border-radius:12px}
+    .cal-fr-corner{font-size:11px}
+    .cal-fr-room-name{font-size:12px}
+    .cal-fr-day b{font-size:11px}
+    .cal-fr-text b{font-size:11.5px}
 }
