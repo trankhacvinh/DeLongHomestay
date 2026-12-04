@@ -455,10 +455,13 @@
                             if (readableText(visual.color) === 'dark') segment.classList.add('on-light');
                             const continues = !!range.bookingId && !!previous && (previous.occupied || []).some(other => other.bookingId === range.bookingId);
                             const name = range.isRoomBlock ? (range.blockReason || 'Khóa') : (range.customerName || '');
-                            segment.title = `${visual.label}${name ? ` · ${name}` : ''} · ${timeText(range.startUtc, item.property.timeZoneId)}–${timeText(range.endUtc, item.property.timeZoneId)}`;
+                            // The slot only holds the clipped part of the stay; show the real check-in/out.
+                            const stayStart = range.bookingStartUtc || range.startUtc;
+                            const stayEnd = range.bookingEndUtc || range.endUtc;
+                            segment.title = `${visual.label}${name ? ` · ${name}` : ''} · ${timeText(stayStart, item.property.timeZoneId)}–${timeText(stayEnd, item.property.timeZoneId)}`;
                             // "11:00–\u200b15:40" may break after the dash when the cell is narrow.
                             const label = state.label === 'time' && !range.isRoomBlock
-                                ? `${timeText(range.startUtc, item.property.timeZoneId)}–\u200b${timeText(range.endUtc, item.property.timeZoneId)}`
+                                ? `${timeText(stayStart, item.property.timeZoneId)}–\u200b${timeText(stayEnd, item.property.timeZoneId)}`
                                 : name;
                             if (label && !continues) segment.appendChild(el('span', 'cal-ov-guest', label));
                             td.appendChild(segment);

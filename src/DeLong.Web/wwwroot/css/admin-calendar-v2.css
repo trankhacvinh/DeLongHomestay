@@ -58,3 +58,4 @@
 
 /* Overnight stay from the previous row that checks out this morning. */
 .calendar-v2-carry{display:block;width:100%;margin-top:4px;padding:2px 6px;border:1px dashed var(--carry-color,#C94B4B);border-radius:4px;background:color-mix(in srgb,var(--carry-color,#C94B4B) 14%,#fff);color:#1d2b2b;font-size:11px;font-weight:700;line-height:1.3;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.calendar-v2-booking-time{font-weight:900;letter-spacing:.01em}.calendar-v2-segment.occupied.starts-earlier{border-top-left-radius:2px;border-bottom-left-radius:2px;box-shadow:inset 3px 0 0 rgba(255,255,255,.6)}.calendar-v2-segment.occupied.ends-later{border-top-right-radius:2px;border-bottom-right-radius:2px;box-shadow:inset -3px 0 0 rgba(255,255,255,.6)}.calendar-v2-segment.occupied.starts-earlier.ends-later{box-shadow:inset 3px 0 0 rgba(255,255,255,.6),inset -3px 0 0 rgba(255,255,255,.6)}.calendar-v2-outside{border-style:solid}

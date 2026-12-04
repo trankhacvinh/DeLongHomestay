@@ -24,7 +24,9 @@ public sealed record AdminAvailabilityOccupancyDto(
     bool IsMixedSlot,
     bool IsRoomBlock = false,
     string? BlockReason = null,
-    string? DisplayColor = null);
+    string? DisplayColor = null,
+    DateTime? BookingStartUtc = null,
+    DateTime? BookingEndUtc = null);
 
 public sealed record AdminAvailabilitySlotDto(
     Guid RateId,
@@ -38,7 +40,14 @@ public sealed record AdminAvailabilitySlotDto(
     IReadOnlyList<AdminAvailabilityOccupancyDto> Occupied,
     IReadOnlyList<AvailabilityRangeDto> Free);
 
-public sealed record AdminAvailabilityDayDto(DateOnly Date, IReadOnlyList<AdminAvailabilitySlotDto> Slots);
+/// <summary>
+/// One calendar row. <see cref="OutsideSlots"/> lists stays on this local date that touch none of the
+/// day's timed rate slots (e.g. 15:00–15:30 between two shifts); without it they would not be drawn at all.
+/// </summary>
+public sealed record AdminAvailabilityDayDto(
+    DateOnly Date,
+    IReadOnlyList<AdminAvailabilitySlotDto> Slots,
+    IReadOnlyList<AdminAvailabilityOccupancyDto>? OutsideSlots = null);
 
 public sealed record AdminRoomAvailabilityDto(
     Guid PropertyId,
@@ -118,7 +127,16 @@ public sealed record AvailabilityOccupancyInput(
     bool IsMixedSlot = false,
     bool IsRoomBlock = false,
     string? BlockReason = null,
-    string? DisplayColor = null);
+    string? DisplayColor = null,
+    DateTime? BookingStartUtc = null,
+    DateTime? BookingEndUtc = null)
+{
+    /// <summary>The stay's real check-in, never padded by turnover and never clipped to a rate slot.</summary>
+    public DateTime ActualStartUtc => BookingStartUtc ?? StartUtc;
+
+    /// <summary>The stay's real check-out, never padded by turnover and never clipped to a rate slot.</summary>
+    public DateTime ActualEndUtc => BookingEndUtc ?? EndUtc;
+}
 
 public sealed record AvailabilityProjection(
     string State,
@@ -140,6 +158,9 @@ public static class AvailabilityIntervalProjector
             .Where(x => x.StartUtc < slotEndUtc && slotStartUtc < x.EndUtc)
             .Select(x => x with
             {
+                // The drawn part is clipped to the slot; the real stay is kept for labels and tooltips.
+                BookingStartUtc = x.ActualStartUtc,
+                BookingEndUtc = x.ActualEndUtc,
                 StartUtc = x.StartUtc < slotStartUtc ? slotStartUtc : x.StartUtc,
                 EndUtc = x.EndUtc > slotEndUtc ? slotEndUtc : x.EndUtc
             })
@@ -245,7 +266,8 @@ public sealed class AvailabilityIntervalService(
         if (room is null) return null;
 
         var calendar = await BuildAsync(propertyId, roomId, property.TimeZoneId, from, days, 0, cancellationToken);
-        var bookingIds = calendar.SelectMany(day => day.Slots).SelectMany(slot => slot.Projection.Occupied)
+        // Every day carries the same occupancy list (slots + stays between slots), so classify it once.
+        var bookingIds = (calendar.Count > 0 ? calendar[0].Occupancy : Array.Empty<AvailabilityOccupancyInput>())
             .Where(x => !x.IsRoomBlock).Select(x => x.BookingId).Distinct().ToArray();
         var displays = await BookingScheduleDisplay.LoadAsync(db, propertyId, bookingIds, cancellationToken);
         return new AdminRoomAvailabilityDto(
@@ -260,8 +282,9 @@ public sealed class AvailabilityIntervalService(
                         x.BalanceAmount, x.HasSpecialRequest,
                         displays.GetValueOrDefault(x.BookingId)?.IsFlexibleTime ?? x.IsFlexibleTime,
                         displays.GetValueOrDefault(x.BookingId)?.IsMixedSlot ?? x.IsMixedSlot,
-                        x.IsRoomBlock, x.BlockReason, x.DisplayColor)).ToList(),
-                    slot.Projection.Free)).ToList())).ToList(), room.IsBookingLocked, room.BookingLockReason, room.BookingLockedAtUtc, room.BookingLockedByName);
+                        x.IsRoomBlock, x.BlockReason, x.DisplayColor, x.ActualStartUtc, x.ActualEndUtc)).ToList(),
+                    slot.Projection.Free)).ToList(),
+                OutsideSlotsFor(day, displays))).ToList(), room.IsBookingLocked, room.BookingLockReason, room.BookingLockedAtUtc, room.BookingLockedByName);
     }
 
     public async Task<PublicRoomAvailabilityDto?> GetPublicAsync(
@@ -415,7 +438,8 @@ public sealed class AvailabilityIntervalService(
                         .Sum(payment => payment.Type == PaymentType.Receipt ? payment.Amount : -payment.Amount),
                 x.Note != null && x.Note != "",
                 x.Type == BookingType.TimeSlot && x.RoomRateId == null && !x.RateSegments.Any(),
-                x.RateSegments.Count() > 1, false, null, x.DisplayColor))
+                x.RateSegments.Count() > 1, false, null, x.DisplayColor,
+                x.CheckInUtc, x.CheckOutUtc))
             .ToListAsync(cancellationToken);
 
         var result = new List<AvailabilityDay>(days);
@@ -423,7 +447,7 @@ public sealed class AvailabilityIntervalService(
             .Where(x => x.PropertyId == propertyId && x.RoomId == roomId && x.CancelledAtUtc == null &&
                 x.StartUtc < windowEndUtc && windowStartUtc < x.EndUtc)
             .Select(x => new AvailabilityOccupancyInput(x.Id, BookingStatus.Confirmed, x.StartUtc, x.EndUtc,
-                "Tạm khóa", "", 0, false, false, false, true, x.Reason)).ToListAsync(cancellationToken);
+                "Tạm khóa", "", 0, false, false, false, true, x.Reason, null, x.StartUtc, x.EndUtc)).ToListAsync(cancellationToken);
         bookings.AddRange(blocks);
         for (var offset = 0; offset < days; offset++)
         {
@@ -447,7 +471,9 @@ public sealed class AvailabilityIntervalService(
                     effectivePrice += decimal.Round(effectivePrice * policy.SurchargePercent / 100m, 0, MidpointRounding.AwayFromZero);
                 slots.Add(new AvailabilitySlot(rate.Id, rate.Name, rate.Type, effectivePrice, startUtc, endUtc, projection));
             }
-            result.Add(new AvailabilityDay(date, slots, policy, bookings));
+            result.Add(new AvailabilityDay(date, slots, policy, bookings,
+                ToUtc(date.ToDateTime(TimeOnly.MinValue), timeZone),
+                ToUtc(date.AddDays(1).ToDateTime(TimeOnly.MinValue), timeZone)));
         }
         return result;
     }
@@ -479,5 +505,40 @@ public sealed class AvailabilityIntervalService(
         DateOnly Date,
         IReadOnlyList<AvailabilitySlot> Slots,
         PricingDayPolicy Policy,
-        IReadOnlyList<AvailabilityOccupancyInput> Occupancy);
+        IReadOnlyList<AvailabilityOccupancyInput> Occupancy,
+        DateTime DayStartUtc,
+        DateTime DayEndUtc);
+
+    /// <summary>
+    /// Stays on this local date that overlap none of the timed (non-nightly) slots, so the admin
+    /// calendar can still show them. Actual times are used, never the turnover-padded ones.
+    /// </summary>
+    private static IReadOnlyList<AdminAvailabilityOccupancyDto> OutsideSlotsFor(
+        AvailabilityDay day,
+        IReadOnlyDictionary<Guid, BookingScheduleDisplay> displays)
+    {
+        var timed = day.Slots.Where(slot => slot.RateType != RoomRateType.Nightly).ToList();
+        return OutsideSlotRanges(day.DayStartUtc, day.DayEndUtc,
+                timed.Select(slot => new AvailabilityRangeDto(slot.StartUtc, slot.EndUtc)).ToList(), day.Occupancy)
+            .Select(x => new AdminAvailabilityOccupancyDto(
+                x.BookingId, x.Status, x.ActualStartUtc, x.ActualEndUtc, x.CustomerName, x.CustomerPhone,
+                x.BalanceAmount, x.HasSpecialRequest,
+                displays.GetValueOrDefault(x.BookingId)?.IsFlexibleTime ?? x.IsFlexibleTime,
+                displays.GetValueOrDefault(x.BookingId)?.IsMixedSlot ?? x.IsMixedSlot,
+                x.IsRoomBlock, x.BlockReason, x.DisplayColor, x.ActualStartUtc, x.ActualEndUtc))
+            .ToList();
+    }
+
+    /// <summary>Occupancies inside [dayStart, dayEnd) whose real time touches none of <paramref name="slots"/>.</summary>
+    public static IReadOnlyList<AvailabilityOccupancyInput> OutsideSlotRanges(
+        DateTime dayStartUtc,
+        DateTime dayEndUtc,
+        IReadOnlyList<AvailabilityRangeDto> slots,
+        IEnumerable<AvailabilityOccupancyInput> occupancy) =>
+        occupancy
+            .Where(x => x.ActualStartUtc < dayEndUtc && dayStartUtc < x.ActualEndUtc)
+            .Where(x => !slots.Any(slot => x.ActualStartUtc < slot.EndUtc && slot.StartUtc < x.ActualEndUtc))
+            .GroupBy(x => (x.BookingId, x.IsRoomBlock)).Select(group => group.First())
+            .OrderBy(x => x.ActualStartUtc)
+            .ToList();
 }
