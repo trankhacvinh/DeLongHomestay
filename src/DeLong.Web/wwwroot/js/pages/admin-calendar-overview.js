@@ -55,6 +55,11 @@
         }
         return formatter.format(new Date(utcValue));
     }
+    // "19:00" -> "19h", "10:30" -> "10h30": short enough for a narrow cell.
+    function hourText(utcValue, timeZone) {
+        const [h, m] = timeText(utcValue, timeZone).split(':');
+        return m === '00' ? `${Number(h)}h` : `${Number(h)}h${m}`;
+    }
     const dateFormatters = new Map();
     function dateKeyIn(utcValue, timeZone) {
         let formatter = dateFormatters.get(timeZone);
@@ -63,30 +68,6 @@
             dateFormatters.set(timeZone, formatter);
         }
         return formatter.format(new Date(utcValue));
-    }
-    // A stay that started on an earlier day and checks out this morning (an overnight 22:00–10:30
-    // slot) is drawn only on the previous day's row, so this row looked free until the first slot.
-    // Collect those stays so the row can show "↳ guest đến 10:30" before its first column.
-    function carryOverRanges(previousDay, day, timeZone) {
-        if (!previousDay || !day) return [];
-        const shownToday = new Set();
-        (day.slots || []).forEach(slot => (slot?.occupied || []).forEach(range => shownToday.add(`${range.bookingId}|${range.endUtc}`)));
-        const seen = new Set();
-        const result = [];
-        (previousDay.slots || []).forEach(slot => (slot?.occupied || []).forEach(range => {
-            const key = `${range.bookingId}|${range.endUtc}`;
-            if (seen.has(key) || shownToday.has(key)) return;
-            if (dateKeyIn(range.endUtc, timeZone) !== day.date || dateKeyIn(range.startUtc, timeZone) >= day.date) return;
-            if (timeText(range.endUtc, timeZone) === '00:00') return;
-            seen.add(key);
-            result.push(range);
-        }));
-        return result;
-    }
-    // The carry-over strip sits on top of the first slot. While that slot still has free time,
-    // a tap on the strip must start a new booking (staff could only tap the lower half before).
-    function carryIsPassive(slot) {
-        return !!slot && (slot.free || []).length > 0;
     }
     function minutesOfDay(utcValue, timeZone) {
         const [h, m] = timeText(utcValue, timeZone).split(':').map(Number);
@@ -152,8 +133,9 @@
             days: 14,
             scope: typeof prefs.scope === 'string' ? prefs.scope : '',
             scale: clamp(Number(prefs.scale) || 0.8, MIN_SCALE, MAX_SCALE),
-            // What a booking block shows: the guest's name, or the booked time such as 11:00–15:40.
-            label: prefs.label === 'time' ? 'time' : 'name',
+            // What a booking block shows: the time this cell covers (19h–22h, default since 2026-12)
+            // or the guest's name. Hovering a block always shows name, phone, note and the full stay.
+            label: prefs.labelMode === 'name' ? 'name' : 'time',
             data: null,
             model: [],
             active: false,
@@ -171,7 +153,7 @@
             '<div class="cal-ov-toolbar">',
             '  <div class="cal-ov-range"><button type="button" class="cal-ov-arrow" data-ov-prev aria-label="Khoảng trước">‹</button><strong data-ov-range-label>—</strong><button type="button" class="cal-ov-arrow" data-ov-next aria-label="Khoảng sau">›</button><button type="button" data-ov-today>Hôm nay</button></div>',
             '  <div class="cal-ov-period" role="group" aria-label="Số ngày hiển thị"><button type="button" data-ov-period="14">14 ngày</button><button type="button" data-ov-period="month">Cả tháng</button></div>',
-            '  <div class="cal-ov-label" role="group" aria-label="Trên ô đặt phòng hiện"><button type="button" data-ov-label="name" title="Hiện tên khách trên ô">Tên</button><button type="button" data-ov-label="time" title="Hiện giờ đặt trên ô, ví dụ 11:00–15:40">Giờ</button></div>',
+            '  <div class="cal-ov-label" role="group" aria-label="Trên ô đặt phòng hiện"><button type="button" data-ov-label="name" title="Hiện tên khách trên ô">Tên</button><button type="button" data-ov-label="time" title="Hiện giờ trên ô, ví dụ 19h–22h">Giờ</button></div>',
             '  <div class="cal-ov-pickers"><label class="cal-ov-scope" data-ov-scope-wrap hidden><span>Chi nhánh</span><select data-ov-scope aria-label="Chi nhánh"></select></label>',
             '  <label class="cal-ov-jump"><span>Đến phòng</span><select data-ov-jump aria-label="Đến phòng"><option value="">Đến phòng…</option></select></label></div>',
             '  <div class="cal-ov-zoom" role="group" aria-label="Thu phóng"><button type="button" data-ov-zoom-out aria-label="Thu nhỏ">−</button><output data-ov-zoom-label>80%</output><button type="button" data-ov-zoom-in aria-label="Phóng to">+</button><button type="button" data-ov-fit>Toàn cảnh</button></div>',
@@ -190,7 +172,7 @@
         const jumpSelect = $('[data-ov-jump]');
 
         function savePrefs() {
-            writePrefs({ period: state.period, scope: state.scope, label: state.label, scale: Math.round(state.scale * 100) / 100 });
+            writePrefs({ period: state.period, scope: state.scope, labelMode: state.label, scale: Math.round(state.scale * 100) / 100 });
         }
 
         function resetRange() {
@@ -297,9 +279,8 @@
                     columns.sort((a, b) => a.sortKey - b.sortKey);
                     const days = (room.calendar || []).map(day => {
                         const byRate = new Map(visibleSlots(day.slots).map(slot => [slot.rateId, slot]));
-                        return { date: day.date, slots: columns.map(column => byRate.get(column.rateId) || null), carry: [] };
+                        return { date: day.date, slots: columns.map(column => byRate.get(column.rateId) || null) };
                     });
-                    days.forEach((day, index) => { day.carry = carryOverRanges(days[index - 1], day, property.timeZoneId); });
                     model.push({
                         key: `${property.id}:${room.roomId}`,
                         property,
@@ -455,37 +436,15 @@
                             if (readableText(visual.color) === 'dark') segment.classList.add('on-light');
                             const continues = !!range.bookingId && !!previous && (previous.occupied || []).some(other => other.bookingId === range.bookingId);
                             const name = range.isRoomBlock ? (range.blockReason || 'Khóa') : (range.customerName || '');
-                            // The slot only holds the clipped part of the stay; show the real check-in/out.
-                            const stayStart = range.bookingStartUtc || range.startUtc;
-                            const stayEnd = range.bookingEndUtc || range.endUtc;
-                            segment.title = `${visual.label}${name ? ` · ${name}` : ''} · ${timeText(stayStart, item.property.timeZoneId)}–${timeText(stayEnd, item.property.timeZoneId)}`;
-                            // "11:00–\u200b15:40" may break after the dash when the cell is narrow.
-                            const label = state.label === 'time' && !range.isRoomBlock
-                                ? `${timeText(stayStart, item.property.timeZoneId)}–\u200b${timeText(stayEnd, item.property.timeZoneId)}`
-                                : name;
-                            if (label && !continues) segment.appendChild(el('span', 'cal-ov-guest', label));
+                            // Time mode: each cell shows the part of the stay inside it, so a 19:00→10:00
+                            // stay reads "19h–22h" then "22h–10h". The hover card shows the whole stay.
+                            const tz = item.property.timeZoneId;
+                            const label = state.label === 'time'
+                                ? `${hourText(range.startUtc, tz)}–\u200b${hourText(range.endUtc, tz)}`
+                                : (continues ? '' : name);
+                            if (label) segment.appendChild(el('span', 'cal-ov-guest', label));
                             td.appendChild(segment);
                         });
-                        if (columnIndex === 0 && day.carry.length) {
-                            const range = day.carry[day.carry.length - 1];
-                            const visual = bookingVisual(range, item.property.colors);
-                            const name = range.isRoomBlock ? (range.blockReason || 'Khóa') : (range.customerName || 'Khách');
-                            const until = timeText(range.endUtc, item.property.timeZoneId);
-                            const carry = el('span', 'cal-ov-carry');
-                            carry.dataset.k = String(day.carry.length - 1);
-                            carry.style.setProperty('--carry-color', visual.color);
-                            carry.title = `${name} ở từ hôm trước, trả phòng ${until} hôm nay`;
-                            // Narrow cells (zoomed out) keep only "↳ 10:30"; the words hide in CSS.
-                            const carryText = el('span', 'cal-ov-carry-text', '↳ ');
-                            carryText.append(el('span', 'cal-ov-carry-word', 'đến '), until);
-                            if (state.label !== 'time') carryText.appendChild(el('span', 'cal-ov-carry-name', ` · ${name}`));
-                            carry.appendChild(carryText);
-                            // The guest has already left by the time this slot starts, so the strip is
-                            // only a reminder: let taps go through to the cell and open a new booking.
-                            if (carryIsPassive(slot)) carry.classList.add('is-passive');
-                            td.classList.add('has-carry');
-                            td.appendChild(carry);
-                        }
                         tr.appendChild(td);
                     });
                 });
@@ -644,7 +603,7 @@
         });
 
         // ---- interactions ----------------------------------------------------------------------
-        // target: { kind: 'carry', index } | { kind: 'booking', index } | { kind: 'free', ratio }
+        // target: { kind: 'booking', index } | { kind: 'free', ratio }
         function openCell(item, day, columnIndex, target) {
             const slot = day?.slots[columnIndex];
             if (!item || !slot) return;
@@ -661,13 +620,6 @@
                 return;
             }
             const context = { propertyId: item.property.id, roomId: item.room.roomId, room: item.room, slot, day: { date: day.date } };
-            if (target.kind === 'carry') {
-                const carried = day.carry[target.index];
-                if (!carried) return;
-                if (carried.isRoomBlock) options.onOpenBlock?.({ ...context, range: carried });
-                else options.onOpenBooking?.({ ...context, bookingId: carried.bookingId });
-                return;
-            }
             if (target.kind === 'booking') {
                 const range = slot.occupied?.[target.index];
                 if (!range) return;
@@ -707,10 +659,8 @@
             const day = item?.days.find(entry => entry.date === td.dataset.d);
             if (!item || !day?.slots[columnIndex]) return;
             const segment = event.target.closest('.cal-ov-booking');
-            const carry = event.target.closest('.cal-ov-carry');
             const rect = td.getBoundingClientRect();
-            const target = carry ? { kind: 'carry', index: Number(carry.dataset.k) }
-                : segment ? { kind: 'booking', index: Number(segment.dataset.o) }
+            const target = segment ? { kind: 'booking', index: Number(segment.dataset.o) }
                 : { kind: 'free', ratio: (event.clientX - rect.left) / Math.max(1, rect.width) };
             // Wait briefly so a double tap (zoom) does not also open a dialog.
             clearTimeout(clickTimer);
@@ -719,6 +669,75 @@
                 openCell(item, day, columnIndex, target);
             }, 300);
         });
+
+        // ---- hover card (mouse only) -----------------------------------------------------------
+        // Cells show only times, so hovering a block shows who it is: name, phone, note, real stay.
+        const card = el('div', 'cal-ov-card');
+        card.setAttribute('role', 'tooltip');
+        card.hidden = true;
+        document.body.appendChild(card);
+        let cardFor = null;
+        function stayText(utcValue, timeZone) {
+            const [, m, d] = dateKeyIn(utcValue, timeZone).split('-');
+            return `${timeText(utcValue, timeZone)} ${d}/${m}`;
+        }
+        function rangeFor(segment) {
+            const td = segment.closest('td.cal-ov-cell');
+            const item = td ? state.model[Number(td.dataset.r)] : null;
+            const day = item?.days.find(entry => entry.date === td.dataset.d);
+            const range = day?.slots[Number(td.dataset.c)]?.occupied?.[Number(segment.dataset.o)];
+            return range ? { item, range } : null;
+        }
+        function fillCard(item, range) {
+            const tz = item.property.timeZoneId;
+            const visual = bookingVisual(range, item.property.colors);
+            const row = (label, value, cls) => {
+                if (!value) return;
+                const line = el('div', `cal-ov-card-row${cls ? ` ${cls}` : ''}`);
+                line.append(el('span', 'cal-ov-card-key', label), el('span', 'cal-ov-card-val', value));
+                card.appendChild(line);
+            };
+            card.replaceChildren();
+            const head = el('div', 'cal-ov-card-head');
+            const dot = el('i', 'cal-ov-card-dot');
+            dot.style.background = visual.color;
+            head.append(dot, el('span', '', visual.label));
+            card.appendChild(head);
+            card.appendChild(el('div', 'cal-ov-card-name', range.isRoomBlock ? (range.blockReason || 'Tạm khóa') : (range.customerName || 'Khách')));
+            row('Từ', stayText(range.bookingStartUtc || range.startUtc, tz));
+            row('Đến', stayText(range.bookingEndUtc || range.endUtc, tz));
+            if (!range.isRoomBlock) row('SĐT', range.customerPhone || '');
+            if (!range.isRoomBlock && Number(range.balanceAmount || 0) > 0) row('Còn thu', `${new Intl.NumberFormat('vi-VN').format(Number(range.balanceAmount))}đ`);
+            if (!range.isRoomBlock) row('Ghi chú', range.note || '', 'is-note');
+            card.appendChild(el('div', 'cal-ov-card-room', `${item.room.roomName || ''}${item.property.name ? ` · ${item.property.name}` : ''}`));
+        }
+        function placeCard(x, y) {
+            const pad = 12;
+            const w = card.offsetWidth;
+            const h = card.offsetHeight;
+            let left = x + 14;
+            let top = y + 16;
+            if (left + w + pad > window.innerWidth) left = Math.max(pad, x - w - 14);
+            if (top + h + pad > window.innerHeight) top = Math.max(pad, y - h - 12);
+            card.style.left = `${left}px`;
+            card.style.top = `${top}px`;
+        }
+        function hideCard() { card.hidden = true; cardFor = null; }
+        stage.addEventListener('pointermove', event => {
+            if (event.pointerType !== 'mouse') return;
+            const segment = event.target.closest('.cal-ov-booking');
+            if (!segment) { if (cardFor) hideCard(); return; }
+            if (segment !== cardFor) {
+                const found = rangeFor(segment);
+                if (!found) { hideCard(); return; }
+                fillCard(found.item, found.range);
+                card.hidden = false;
+                cardFor = segment;
+            }
+            placeCard(event.clientX, event.clientY);
+        });
+        stage.addEventListener('pointerleave', hideCard);
+        viewport.addEventListener('scroll', () => { if (cardFor) hideCard(); }, { passive: true });
 
         function jumpToRoom(key) {
             const header = [...stage.querySelectorAll('th.cal-ov-room')].find(th => th.dataset.roomKey === key);
