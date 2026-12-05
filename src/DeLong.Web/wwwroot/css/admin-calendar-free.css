@@ -43,10 +43,47 @@
 .cal-free-empty{font-size:13px;color:#7a8b88}
 .cal-free-none{margin:8px 0;padding:18px;border:1px dashed #c9d6d3;border-radius:12px;text-align:center;color:#5f716e;font-size:14px}
 .cal-free-note{margin:0;font-size:11px;color:#7a8b88}
+
+/* Top row: Lịch / Danh sách switch and the branch picker. */
+.cal-free-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.cal-free-view{display:flex;padding:2px;border:1px solid #d7e3e0;border-radius:10px;background:#f3f8f7}
+.cal-free-view button{min-height:36px;padding:4px 16px;border:0;border-radius:8px;background:transparent;color:#28504f;font-weight:700;font-size:13px;cursor:pointer}
+.cal-free-view button[aria-pressed="true"]{background:#15585c;color:#fff}
+.cal-free-toolbar[hidden],.cal-free-grid[hidden],.cal-free-list[hidden],.cal-free-note[hidden]{display:none!important}
+.cal-free-top .cal-free-live{margin-left:auto}
+
+/* Real-time indicator and the "now" line on today's row. */
+.cal-free-live{display:flex;align-items:center;gap:6px;font-size:12px;color:#2f6f50;font-weight:600}
+.cal-free-live i{width:8px;height:8px;border-radius:50%;background:#2fa36b;box-shadow:0 0 0 0 rgba(47,163,107,.5);animation:cal-free-pulse 2s infinite}
+.cal-free-live.is-stale{color:#8a5a12}
+.cal-free-live.is-stale i{background:#d39b3c;animation:none}
+@keyframes cal-free-pulse{0%{box-shadow:0 0 0 0 rgba(47,163,107,.45)}70%{box-shadow:0 0 0 7px rgba(47,163,107,0)}100%{box-shadow:0 0 0 0 rgba(47,163,107,0)}}
+
 @media(max-width:760px){
     .calendar-v2-modebar button{padding:6px 6px}
     .cal-free-filters{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
     .cal-free-scope{grid-column:1 / -1}
     .cal-free-scope select{width:100%;min-height:36px}
     .cal-free-copy-all{min-height:36px}
+    .cal-free-top{gap:6px}
+    .cal-free-top .cal-free-live{font-size:11px}
+    .cal-free-view button{min-height:32px;padding:4px 12px}
 }
+
+/* "Phòng trống": the Tổng quan grid with booked time grey and free windows as labelled green bars. */
+.is-free-mode .cal-ov-label{display:none!important}
+.cal-ov-freecell{cursor:default;background-image:repeating-linear-gradient(90deg,transparent 0 calc(100% / var(--ov-cols,1) - 1px),#e3eae8 calc(100% / var(--ov-cols,1) - 1px) calc(100% / var(--ov-cols,1)))}
+.cal-ov-freecell:hover{background-color:#fff}
+.cal-ov-past{position:absolute;left:0;top:0;bottom:0;background:repeating-linear-gradient(135deg,rgba(148,163,160,.10) 0 5px,rgba(148,163,160,.2) 5px 10px);pointer-events:none}
+.cal-ov-busy{position:absolute;top:2px;bottom:2px;border-radius:3px;background:#c9d0ce;pointer-events:none}
+.cal-ov-freebar{position:absolute;top:2px;bottom:2px;z-index:1;display:flex;align-items:center;min-width:0;padding:0 5px;border:1px solid #3f9a6c;border-radius:5px;background:#bfe6d0;color:#0d4a2f;cursor:pointer;overflow:hidden;text-align:left;-webkit-tap-highlight-color:rgba(21,88,92,.15)}
+.cal-ov-freebar:hover{background:#a9ddc0}
+.cal-ov-freebar:focus-visible{outline:2px solid #15585c;outline-offset:1px}
+.cal-ov-freebar.from-before{border-left-style:dashed;border-top-left-radius:0;border-bottom-left-radius:0}
+.cal-ov-freebar.goes-on{border-right-style:dashed;border-top-right-radius:0;border-bottom-right-radius:0}
+.cal-ov-freetext{display:-webkit-box;width:100%;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;font-size:11px;line-height:1.1;font-weight:800;letter-spacing:-.01em;pointer-events:none}
+.cal-ov-viewport.is-compact .cal-ov-freetext{font-size:10px}
+.cal-ov-free-note{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;color:#7a8b88}
+.cal-ov-now{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#d64545;z-index:2;pointer-events:none}
+.cal-ov-freebar.is-narrow{padding:0 2px}
+.cal-ov-freebar.is-narrow .cal-ov-freetext{font-size:10px;-webkit-line-clamp:1;line-clamp:1;white-space:nowrap;display:block;text-overflow:clip}

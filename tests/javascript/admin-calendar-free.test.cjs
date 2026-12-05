@@ -34,7 +34,60 @@ test('A partly booked slot lists only its free gaps; short gaps and booked slots
 
 test('Time already past is not offered and now rounds up to the quarter hour', () => {
     const now = Date.parse('2026-12-02T04:57:00Z'); // 11:57 local
-    const result = freeSlots(room([slot('2026-12-02T02:00:00Z', '2026-12-02T06:30:00Z')]), 'Asia/Ho_Chi_Minh', { now });
+    const result = freeSlots(room([slot('2026-12-02T02:00:00Z', '2026-12-02T08:00:00Z')]), 'Asia/Ho_Chi_Minh', { now });
     assert.equal(result[0].whole, false);
-    assert.deepEqual([...result[0].gaps], ['12:00–13:30']);
+    assert.deepEqual([...result[0].gaps], ['12:00–15:00']);
+});
+
+// ---- Lịch: continuous free windows --------------------------------------------------------------
+const { freeWindows, windowLabel } = window.DeLongCalendarFree;
+const TZ = 'Asia/Ho_Chi_Minh';
+// Local (UTC+7) helper: day 2 → 2026-12-02, '10:00' → ISO UTC.
+const at = (day, time) => { const [h, m] = time.split(':').map(Number); return new Date(Date.UTC(2026, 11, day, h - 7, m)).toISOString(); };
+// Three slots a day: 10:00–14:30, 15:00–19:30, 20:00–09:30 (+1). Bookings are given as [start, end] local pairs.
+function dayOf(day, bookings) {
+    const slots = [[at(day, '10:00'), at(day, '14:30')], [at(day, '15:00'), at(day, '19:30')], [at(day, '20:00'), at(day + 1, '09:30')]];
+    return {
+        date: `2026-12-${String(day).padStart(2, '0')}`,
+        slots: slots.map(([s, e], i) => ({
+            rateId: `r${i}`, rateType: i === 2 ? 1 : 0, startUtc: s, endUtc: e,
+            occupied: bookings.filter(b => b.s < e && s < b.e).map(b => ({ bookingId: b.id, startUtc: b.s < s ? s : b.s, endUtc: b.e > e ? e : b.e }))
+        }))
+    };
+}
+const stays = [
+    { id: 'a', s: at(2, '10:00'), e: at(2, '14:00') },
+    { id: 'b', s: at(2, '22:00'), e: at(3, '09:30') },
+    { id: 'c', s: at(4, '15:00'), e: at(4, '16:00') }
+];
+const fullRoom = { calendar: [2, 3, 4, 5].map(day => dayOf(day, stays)) };
+
+test('Free windows run from one checkout to the next check-in, across cleaning breaks and days', () => {
+    const windows = freeWindows(fullRoom, { now: early });
+    const labels = JSON.parse(JSON.stringify(windows)).map(win => [new Date(win.start).toISOString(), new Date(win.end).toISOString(), win.openEnd]);
+    assert.deepEqual(labels, [
+        [at(2, '14:00'), at(2, '22:00'), false],
+        [at(3, '09:30'), at(4, '15:00'), false],
+        [at(4, '16:00'), at(6, '09:30'), true]
+    ].map(([s, e, o]) => [new Date(s).toISOString(), new Date(e).toISOString(), o]));
+});
+
+test('Windows under 2 hours are skipped and past time is cut off', () => {
+    const short = { calendar: [dayOf(2, [{ id: 'x', s: at(2, '10:00'), e: at(2, '13:00') }, { id: 'y', s: at(2, '14:00'), e: at(3, '09:30') }])] };
+    assert.equal(freeWindows(short, { now: early }).length, 0);
+    const now = Date.parse(at(2, '20:10')); // 14:00–22:00 becomes 20:15–22:00: under 2 hours
+    const windows = freeWindows(fullRoom, { now });
+    assert.equal(new Date(windows[0].start).toISOString(), new Date(at(3, '09:30')).toISOString());
+});
+
+test('A locked room has no free windows', () => {
+    assert.equal(freeWindows({ ...fullRoom, isBookingLocked: true }, { now: early }).length, 0);
+});
+
+test('Labels say from → to, with the date when the window ends on another day', () => {
+    const windows = freeWindows(fullRoom, { now: early });
+    assert.equal(windowLabel(windows[0], '2026-12-02', TZ), '14:00 → 22:00');
+    assert.equal(windowLabel(windows[1], '2026-12-03', TZ), '09:30 → 15:00 04/12');
+    assert.equal(windowLabel(windows[1], '2026-12-04', TZ), '09:30 03/12 → 15:00 04/12');
+    assert.equal(windowLabel(windows[2], '2026-12-04', TZ), '16:00 → …');
 });
