@@ -158,10 +158,14 @@ tr.today .cal-ov-cell{background-color:#f4fbf9}
     .calendar-v2-panel.is-overview .calendar-v2-legend::-webkit-scrollbar{display:none}
     .calendar-v2-panel.is-overview .calendar-v2-legend span{flex:0 0 auto}
 }
-/* Overnight stay from the previous row that checks out this morning: a hatched band on top of the first column. */
-.cal-ov-carry{position:absolute;left:0;right:0;top:0;height:46%;display:flex;align-items:center;padding:0 3px;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--carry-color,#C94B4B) 32%,#fff) 0 5px,color-mix(in srgb,var(--carry-color,#C94B4B) 18%,#fff) 5px 10px);border-bottom:1px dashed var(--carry-color,#C94B4B);color:#1d2b2b;overflow:hidden;z-index:1}
-.cal-ov-carry-text{display:block;width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:9.5px;font-weight:700;pointer-events:none}
-.cal-ov-cell.has-carry .cal-ov-booking{top:48%}
-.cal-ov-carry.is-passive{pointer-events:none}
-.is-tiny .cal-ov-carry-text{display:none}
-.cal-ov-viewport.is-compact .cal-ov-carry-word,.cal-ov-viewport.is-compact .cal-ov-carry-name{display:none}
+/* Hover card on a booking block (mouse only): full name, phone, note and the whole stay. */
+.cal-ov-card{position:fixed;z-index:1080;width:max-content;max-width:280px;padding:10px 12px;border:1px solid #d7e3e0;border-radius:12px;background:#fff;box-shadow:0 10px 28px rgba(16,40,40,.18);color:#1d2b2b;font-size:13px;line-height:1.35;pointer-events:none}
+.cal-ov-card[hidden]{display:none}
+.cal-ov-card-head{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:#5f716e;text-transform:uppercase;letter-spacing:.02em}
+.cal-ov-card-dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
+.cal-ov-card-name{margin:3px 0 6px;font-size:15px;font-weight:800;overflow-wrap:anywhere}
+.cal-ov-card-row{display:grid;grid-template-columns:58px minmax(0,1fr);gap:6px;padding:1px 0}
+.cal-ov-card-key{color:#5f716e}
+.cal-ov-card-val{font-weight:600;overflow-wrap:anywhere}
+.cal-ov-card-row.is-note .cal-ov-card-val{font-weight:400;white-space:pre-line}
+.cal-ov-card-room{margin-top:6px;padding-top:6px;border-top:1px solid #e3eae8;font-size:11px;color:#5f716e}

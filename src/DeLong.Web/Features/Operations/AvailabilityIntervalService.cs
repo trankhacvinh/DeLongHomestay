@@ -26,7 +26,8 @@ public sealed record AdminAvailabilityOccupancyDto(
     string? BlockReason = null,
     string? DisplayColor = null,
     DateTime? BookingStartUtc = null,
-    DateTime? BookingEndUtc = null);
+    DateTime? BookingEndUtc = null,
+    string? Note = null);
 
 public sealed record AdminAvailabilitySlotDto(
     Guid RateId,
@@ -129,7 +130,8 @@ public sealed record AvailabilityOccupancyInput(
     string? BlockReason = null,
     string? DisplayColor = null,
     DateTime? BookingStartUtc = null,
-    DateTime? BookingEndUtc = null)
+    DateTime? BookingEndUtc = null,
+    string? Note = null)
 {
     /// <summary>The stay's real check-in, never padded by turnover and never clipped to a rate slot.</summary>
     public DateTime ActualStartUtc => BookingStartUtc ?? StartUtc;
@@ -282,7 +284,7 @@ public sealed class AvailabilityIntervalService(
                         x.BalanceAmount, x.HasSpecialRequest,
                         displays.GetValueOrDefault(x.BookingId)?.IsFlexibleTime ?? x.IsFlexibleTime,
                         displays.GetValueOrDefault(x.BookingId)?.IsMixedSlot ?? x.IsMixedSlot,
-                        x.IsRoomBlock, x.BlockReason, x.DisplayColor, x.ActualStartUtc, x.ActualEndUtc)).ToList(),
+                        x.IsRoomBlock, x.BlockReason, x.DisplayColor, x.ActualStartUtc, x.ActualEndUtc, ShortNote(x.Note))).ToList(),
                     slot.Projection.Free)).ToList(),
                 OutsideSlotsFor(day, displays))).ToList(), room.IsBookingLocked, room.BookingLockReason, room.BookingLockedAtUtc, room.BookingLockedByName);
     }
@@ -439,7 +441,7 @@ public sealed class AvailabilityIntervalService(
                 x.Note != null && x.Note != "",
                 x.Type == BookingType.TimeSlot && x.RoomRateId == null && !x.RateSegments.Any(),
                 x.RateSegments.Count() > 1, false, null, x.DisplayColor,
-                x.CheckInUtc, x.CheckOutUtc))
+                x.CheckInUtc, x.CheckOutUtc, x.Note))
             .ToListAsync(cancellationToken);
 
         var result = new List<AvailabilityDay>(days);
@@ -509,6 +511,15 @@ public sealed class AvailabilityIntervalService(
         DateTime DayStartUtc,
         DateTime DayEndUtc);
 
+    // The overview hover card shows the staff note. It is repeated in every slot the stay touches,
+    // so keep it short to stop one long note from bloating the whole month payload.
+    private static string? ShortNote(string? note)
+    {
+        if (string.IsNullOrWhiteSpace(note)) return null;
+        var text = note.Trim();
+        return text.Length <= 200 ? text : text[..200] + "…";
+    }
+
     /// <summary>
     /// Stays on this local date that overlap none of the timed (non-nightly) slots, so the admin
     /// calendar can still show them. Actual times are used, never the turnover-padded ones.
@@ -525,7 +536,7 @@ public sealed class AvailabilityIntervalService(
                 x.BalanceAmount, x.HasSpecialRequest,
                 displays.GetValueOrDefault(x.BookingId)?.IsFlexibleTime ?? x.IsFlexibleTime,
                 displays.GetValueOrDefault(x.BookingId)?.IsMixedSlot ?? x.IsMixedSlot,
-                x.IsRoomBlock, x.BlockReason, x.DisplayColor, x.ActualStartUtc, x.ActualEndUtc))
+                x.IsRoomBlock, x.BlockReason, x.DisplayColor, x.ActualStartUtc, x.ActualEndUtc, ShortNote(x.Note)))
             .ToList();
     }
 
