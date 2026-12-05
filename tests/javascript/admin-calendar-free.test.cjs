@@ -40,7 +40,7 @@ test('Time already past is not offered and now rounds up to the quarter hour', (
 });
 
 // ---- Lịch: continuous free windows --------------------------------------------------------------
-const { freeWindows, windowsByDay, windowLabel } = window.DeLongCalendarFree;
+const { freeWindows, windowLabel } = window.DeLongCalendarFree;
 const TZ = 'Asia/Ho_Chi_Minh';
 // Local (UTC+7) helper: day 2 → 2026-12-02, '10:00' → ISO UTC.
 const at = (day, time) => { const [h, m] = time.split(':').map(Number); return new Date(Date.UTC(2026, 11, day, h - 7, m)).toISOString(); };
@@ -84,13 +84,10 @@ test('A locked room has no free windows', () => {
     assert.equal(freeWindows({ ...fullRoom, isBookingLocked: true }, { now: early }).length, 0);
 });
 
-test('Rows: an overnight window sits on its evening row; a long window shows on every day it covers', () => {
+test('Labels say from → to, with the date when the window ends on another day', () => {
     const windows = freeWindows(fullRoom, { now: early });
-    const rows = windowsByDay(fullRoom, windows, TZ, 3);
-    assert.deepEqual(JSON.parse(JSON.stringify(rows.map(row => row.items.length))), [1, 1, 2]);
-    assert.equal(windowLabel(rows[0].items[0].win, '2026-12-02', TZ), '14:00 → 22:00');
-    assert.equal(windowLabel(rows[1].items[0].win, '2026-12-03', TZ), '09:30 → 15:00 04/12');
-    assert.equal(rows[2].items[0].fromBefore, true);
-    assert.equal(windowLabel(rows[2].items[0].win, '2026-12-04', TZ), '09:30 03/12 → 15:00 04/12');
-    assert.equal(windowLabel(rows[2].items[1].win, '2026-12-04', TZ), '16:00 → …');
+    assert.equal(windowLabel(windows[0], '2026-12-02', TZ), '14:00 → 22:00');
+    assert.equal(windowLabel(windows[1], '2026-12-03', TZ), '09:30 → 15:00 04/12');
+    assert.equal(windowLabel(windows[1], '2026-12-04', TZ), '09:30 03/12 → 15:00 04/12');
+    assert.equal(windowLabel(windows[2], '2026-12-04', TZ), '16:00 → …');
 });
