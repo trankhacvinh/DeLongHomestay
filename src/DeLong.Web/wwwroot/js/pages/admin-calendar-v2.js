@@ -317,6 +317,43 @@
             .join(' · ');
     }
 
+    // A slot only carries the part of a stay that falls inside it (12:00–14:00 of an 11:00–14:00
+    // stay in a 12:00–15:00 shift). Labels and tooltips must use the real stay times instead.
+    function actualStart(range) {
+        return range?.bookingStartUtc || range?.startUtc;
+    }
+
+    function actualEnd(range) {
+        return range?.bookingEndUtc || range?.endUtc;
+    }
+
+    function stayTimeText(range) {
+        const start = actualStart(range);
+        const end = actualEnd(range);
+        const from = localParts(start);
+        const to = localParts(end);
+        const startKey = `${from.year}-${from.month}-${from.day}`;
+        const endKey = `${to.year}-${to.month}-${to.day}`;
+        if (startKey === endKey) return `${from.hour}:${from.minute}–${to.hour}:${to.minute}`;
+        // A stay ending exactly at midnight reads better as "22:00–24:00" than as a second date.
+        const nextDay = new Date(Date.parse(`${startKey}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
+        if (endKey === nextDay && to.hour === '00' && to.minute === '00') return `${from.hour}:${from.minute}–24:00`;
+        return `${from.hour}:${from.minute} ${from.day}/${from.month} → ${to.hour}:${to.minute} ${to.day}/${to.month}`;
+    }
+
+    function bookingLabel(range, guestText) {
+        const label = document.createElement('span');
+        label.className = 'calendar-v2-booking-guest';
+        if (!range.isRoomBlock) {
+            const time = document.createElement('b');
+            time.className = 'calendar-v2-booking-time';
+            time.textContent = stayTimeText(range);
+            label.appendChild(time);
+            if (guestText) label.append(` · ${guestText}`);
+        } else label.textContent = guestText;
+        return label;
+    }
+
     function visibleSlots(slots) {
         return (slots || []).filter(slot => Number(slot.rateType) !== 2);
     }
@@ -383,6 +420,8 @@
                 new Date(booking.checkInUtc).getTime() < slotEnd && slotStart < new Date(booking.checkOutUtc).getTime())
             .map(booking => ({
                 bookingId: booking.id,
+                bookingStartUtc: booking.checkInUtc,
+                bookingEndUtc: booking.checkOutUtc,
                 startUtc: new Date(Math.max(slotStart, new Date(booking.checkInUtc).getTime())).toISOString(),
                 endUtc: new Date(Math.min(slotEnd, new Date(booking.checkOutUtc).getTime())).toISOString(),
                 customerName: booking.customerName,
@@ -431,6 +470,10 @@
             const continuesRight = sameBookingAtBoundary(range, slot, nextSlot, 'right');
             if (continuesLeft) segment.classList.add('continues-left');
             if (continuesRight) segment.classList.add('continues-right');
+            // The stay goes on outside this shift but not into the next column (e.g. it started at
+            // 11:00 before a 12:00 shift): square the edge so the bar does not look like it starts here.
+            if (!continuesLeft && new Date(actualStart(range)).getTime() < new Date(slot.startUtc).getTime()) segment.classList.add('starts-earlier');
+            if (!continuesRight && new Date(actualEnd(range)).getTime() > new Date(slot.endUtc).getTime()) segment.classList.add('ends-later');
             if (continuesLeft || continuesRight) cell.classList.add('has-joined-booking');
             segment.dataset.bookingId = range.bookingId;
             segment.setAttribute('style', segmentStyle(range.startUtc, range.endUtc, slot.startUtc, slot.endUtc));
@@ -439,15 +482,10 @@
             const guestText = bookingGuestText(range);
             const stateText = visual.label;
             segment.title = range.isRoomBlock
-                ? `Tạm khóa · ${range.blockReason || ''} · ${timeText(range.startUtc)}–${timeText(range.endUtc)}`
-                : `${stateText}${guestText ? ` · ${guestText}` : ''} · ${timeText(range.startUtc)}–${timeText(range.endUtc)} · bấm để xem booking`;
+                ? `Tạm khóa · ${range.blockReason || ''} · ${stayTimeText(range)}`
+                : `${stateText}${guestText ? ` · ${guestText}` : ''} · ${stayTimeText(range)} · bấm để xem booking`;
             segment.setAttribute('aria-label', segment.title);
-            if (guestText && !continuesLeft) {
-                const label = document.createElement('span');
-                label.className = 'calendar-v2-booking-guest';
-                label.textContent = guestText;
-                segment.appendChild(label);
-            }
+            if ((guestText || !range.isRoomBlock) && !continuesLeft) segment.appendChild(bookingLabel(range, guestText));
             segment.addEventListener('click', event => {
                 event.stopPropagation();
                 if (range.isRoomBlock) {
@@ -468,14 +506,9 @@
             segment.style.backgroundColor = visual.color;
             segment.style.backgroundImage = 'none';
             const guestText = bookingGuestText(range);
-            segment.title = `Hoàn tất${visual.label !== 'Hoàn tất' ? ` · ${visual.label}` : ''}${guestText ? ` · ${guestText}` : ''} · ${timeText(range.startUtc)}–${timeText(range.endUtc)} · bấm để xem lịch sử`;
+            segment.title = `Hoàn tất${visual.label !== 'Hoàn tất' ? ` · ${visual.label}` : ''}${guestText ? ` · ${guestText}` : ''} · ${stayTimeText(range)} · bấm để xem lịch sử`;
             segment.setAttribute('aria-label', segment.title);
-            if (guestText) {
-                const label = document.createElement('span');
-                label.className = 'calendar-v2-booking-guest';
-                label.textContent = guestText;
-                segment.appendChild(label);
-            }
+            segment.appendChild(bookingLabel(range, guestText));
             segment.addEventListener('click', event => {
                 event.stopPropagation();
                 openBooking(range.bookingId);
@@ -504,13 +537,13 @@
     function carryOverRanges(previousDay, day) {
         if (!previousDay || !day) return [];
         const shownToday = new Set();
-        visibleSlots(day.slots).forEach(slot => (slot.occupied || []).forEach(range => shownToday.add(`${range.bookingId}|${range.endUtc}`)));
+        visibleSlots(day.slots).forEach(slot => (slot.occupied || []).forEach(range => shownToday.add(`${range.bookingId}|${actualEnd(range)}`)));
         const seen = new Set();
         const result = [];
         visibleSlots(previousDay.slots).forEach(slot => (slot.occupied || []).forEach(range => {
-            const key = `${range.bookingId}|${range.endUtc}`;
+            const key = `${range.bookingId}|${actualEnd(range)}`;
             if (seen.has(key) || shownToday.has(key)) return;
-            if (localDateKey(range.endUtc) !== day.date || localDateKey(range.startUtc) >= day.date || timeText(range.endUtc) === '00:00') return;
+            if (localDateKey(actualEnd(range)) !== day.date || localDateKey(actualStart(range)) >= day.date || timeText(actualEnd(range)) === '00:00') return;
             seen.add(key);
             result.push(range);
         }));
@@ -523,8 +556,26 @@
         badge.className = 'calendar-v2-carry';
         badge.style.setProperty('--carry-color', bookingVisual(range).color);
         const name = range.isRoomBlock ? (range.blockReason || 'Tạm khóa') : (bookingGuestText(range) || 'Khách');
-        badge.textContent = `↳ đến ${timeText(range.endUtc)} · ${name}`;
-        badge.title = `${name} ở từ hôm trước, trả phòng ${timeText(range.endUtc)} hôm nay`;
+        badge.textContent = `↳ đến ${timeText(actualEnd(range))} · ${name}`;
+        badge.title = `${name} ở từ hôm trước (${stayTimeText(range)}), trả phòng ${timeText(actualEnd(range))} hôm nay`;
+        if (!range.isRoomBlock) badge.dataset.bookingId = range.bookingId;
+        badge.addEventListener('click', event => {
+            event.stopPropagation();
+            if (!range.isRoomBlock) openBooking(range.bookingId);
+        });
+        return badge;
+    }
+
+    // Stays that touch no shift column on this date (e.g. 15:00–15:30 between two shifts) are
+    // listed under the date so the row never looks free while a guest is in the room.
+    function outsideSlotBadge(range) {
+        const badge = document.createElement('button');
+        badge.type = 'button';
+        badge.className = 'calendar-v2-carry calendar-v2-outside';
+        badge.style.setProperty('--carry-color', bookingVisual(range).color);
+        const name = range.isRoomBlock ? (range.blockReason || 'Tạm khóa') : (bookingGuestText(range) || 'Khách');
+        badge.textContent = `◷ ${stayTimeText(range)} · ${name}`;
+        badge.title = `${name} · ${stayTimeText(range)} · ngoài khung giờ của các ca`;
         if (!range.isRoomBlock) badge.dataset.bookingId = range.bookingId;
         badge.addEventListener('click', event => {
             event.stopPropagation();
@@ -583,7 +634,10 @@
             const th = document.createElement('th');
             th.textContent = dateText(day.date);
             if (dailySummary) { th.classList.add('calendar-day-heading'); th.appendChild(dailySummary.button(day.date)); }
-            carryOverRanges(calendar[dayIndex - 1], day).forEach(range => th.appendChild(carryOverBadge(range)));
+            const carried = carryOverRanges(calendar[dayIndex - 1], day);
+            carried.forEach(range => th.appendChild(carryOverBadge(range)));
+            (day.outsideSlots || []).filter(range => !carried.some(item => item.bookingId === range.bookingId))
+                .forEach(range => th.appendChild(outsideSlotBadge(range)));
             if (day.date === today) th.classList.add('today');
             tr.appendChild(th);
             const byRate = new Map(visibleSlots(day.slots).map(slot => [slot.rateId, slot]));
