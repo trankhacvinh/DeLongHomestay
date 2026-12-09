@@ -103,9 +103,10 @@
     panel.className = 'calendar-v2-panel';
     panel.dataset.calendarV2Panel = 'true';
     panel.innerHTML = [
-        '<div class="calendar-v2-modebar" role="group" aria-label="Kiểu xem lịch"><button type="button" data-v2-mode="room" aria-pressed="true">Từng phòng</button><button type="button" data-v2-mode="overview" aria-pressed="false">Tổng quan<span class="calendar-v2-mode-long"> tất cả phòng</span></button><button type="button" data-v2-mode="free" aria-pressed="false">Phòng trống</button></div>',
+        '<div class="calendar-v2-modebar" role="group" aria-label="Kiểu xem lịch"><button type="button" data-v2-mode="today" aria-pressed="false">Hôm nay</button><button type="button" data-v2-mode="room" aria-pressed="true">Từng phòng</button><button type="button" data-v2-mode="overview" aria-pressed="false">Tổng quan<span class="calendar-v2-mode-long"> tất cả phòng</span></button><button type="button" data-v2-mode="free" aria-pressed="false">Phòng trống</button></div>',
         '<div class="calendar-v2-overview-host" data-v2-overview hidden></div>',
         '<div class="calendar-v2-overview-host calendar-v2-free-host" data-v2-free hidden></div>',
+        '<div class="calendar-v2-overview-host calendar-v2-today-host" data-v2-today hidden></div>',
         '<div class="calendar-v2-roombar">',
         '  <button class="calendar-v2-nav" type="button" data-v2-room-prev aria-label="Phòng trước">‹</button>',
         '  <div class="calendar-v2-roomtitle"><small>PHÒNG</small><strong data-v2-room-name>—</strong><span data-v2-room-meta></span><span data-v2-room-lock-details></span><button class="btn btn-light btn-sm" type="button" data-v2-room-lock hidden>Khóa phòng</button></div>',
@@ -955,6 +956,34 @@
         return overview;
     }
 
+    // "Hôm nay" (phones): one day, every room as a row, slots as columns (admin-calendar-today.js).
+    // Same tap actions as the overview; it always shows this page's branch, so no hand-off is needed.
+    const todayHost = panel.querySelector('[data-v2-today]');
+    let todayView = null;
+    function createTodayView() {
+        if (todayView || !window.DeLongCalendarToday) return todayView;
+        todayView = window.DeLongCalendarToday.create(todayHost, {
+            today,
+            propertyId,
+            onOpenBooking: async context => {
+                if (!await appReady()) return;
+                openBooking(context.bookingId);
+            },
+            onOpenFree: async context => {
+                if (!await useRoomFromOverview(context)) return;
+                openFreeRange(context.slot, context.range, context.day);
+            },
+            onOpenBlock: async context => {
+                const room = await useRoomFromOverview(context);
+                if (!room) return;
+                if (root.dataset.canLockRooms === 'true') vm()?.openRoomSlotUnlock(room, context.range);
+                else vm()?.notify(context.range.blockReason || 'Phòng tạm khóa trong thời gian này.', 'info');
+            }
+        });
+        return todayView;
+    }
+    const phoneQuery = window.matchMedia('(max-width: 760px)');
+
     // "Phòng trống": read-only list of free times per room for advising guests (admin-calendar-free.js).
     const freeHost = panel.querySelector('[data-v2-free]');
     let freeView = null;
@@ -964,15 +993,21 @@
     }
 
     function setMode(mode, persist) {
+        // "Hôm nay" replaces "Từng phòng" on phones; wider screens keep "Từng phòng".
+        if (mode === 'room' && phoneQuery.matches && window.DeLongCalendarToday) mode = 'today';
+        if (mode === 'today' && !phoneQuery.matches) mode = 'room';
         state.mode = mode === 'overview' && window.DeLongCalendarOverview ? 'overview'
             : mode === 'free' && window.DeLongCalendarFree ? 'free'
+            : mode === 'today' && window.DeLongCalendarToday ? 'today'
             : 'room';
         // Both multi-room views hide the single-room calendar; the free list also hides the colour legend.
         panel.classList.toggle('is-overview', state.mode !== 'room');
         panel.classList.toggle('is-free', state.mode === 'free');
+        panel.classList.toggle('is-today', state.mode === 'today');
         root.classList.toggle('calendar-v2-overview-mode', state.mode !== 'room');
         overviewHost.hidden = state.mode !== 'overview';
         freeHost.hidden = state.mode !== 'free';
+        todayHost.hidden = state.mode !== 'today';
         panel.querySelectorAll('[data-v2-mode]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.v2Mode === state.mode)));
         if (persist) { try { localStorage.setItem(modeStorageKey, state.mode); } catch { } }
         const url = new URL(window.location.href);
@@ -980,10 +1015,13 @@
         window.history.replaceState(null, '', url);
         if (state.mode !== 'overview') overview?.deactivate();
         if (state.mode !== 'free') freeView?.deactivate();
+        if (state.mode !== 'today') todayView?.deactivate();
         if (state.mode === 'overview') {
             createOverview()?.activate();
         } else if (state.mode === 'free') {
             createFreeView()?.activate();
+        } else if (state.mode === 'today') {
+            createTodayView()?.activate();
         } else {
             state.renderedView = '';
             refresh('mode');
@@ -993,13 +1031,13 @@
 
     function initialMode() {
         const requested = pageQuery.get('view');
-        if (['overview', 'room', 'free'].includes(requested)) return requested;
+        if (['overview', 'room', 'free', 'today'].includes(requested)) return requested;
         try {
             const saved = localStorage.getItem(modeStorageKey);
-            if (['overview', 'room', 'free'].includes(saved)) return saved;
+            if (['overview', 'room', 'free', 'today'].includes(saved)) return saved;
         } catch { }
-        // Phones open on the overview, desktops on the single-room view with the quick picker.
-        return window.matchMedia('(max-width: 760px)').matches ? 'overview' : 'room';
+        // Phones open on "Hôm nay", desktops on the single-room view with the quick picker.
+        return phoneQuery.matches ? 'today' : 'room';
     }
 
     panel.querySelectorAll('[data-v2-mode]').forEach(button => button.addEventListener('click', () => {
