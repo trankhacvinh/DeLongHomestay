@@ -257,7 +257,8 @@
             date: today,
             from: today,
             width: clamp(Number(prefs.width) || 150, MIN_WIDTH, MAX_WIDTH),
-            scope: typeof prefs.scope === 'string' ? prefs.scope : '',
+            // Start on the branch chosen for the page (only its rooms); other branches stay in the picker.
+            scope: options.propertyId || pagePropertyId() || (typeof prefs.scope === 'string' ? prefs.scope : ''),
             onlyFree: prefs.onlyFree !== false,
             data: null,
             grid: null,
