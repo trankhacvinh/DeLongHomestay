@@ -69,8 +69,15 @@
         </div>
 
         <div class="housekeeping-text-mode" v-if="mode === 'text'">
-            <div class="housekeeping-text-head"><div><strong>Nội dung gửi lao công</strong><span>Đã sắp theo ngày, giờ và phòng. Có thể sao chép để gửi Zalo.</span></div><button class="btn btn-primary btn-sm" type="button" v-bind:disabled="!scheduleText" v-on:click="copyScheduleText">{{ copied ? 'Đã sao chép' : 'Sao chép văn bản' }}</button></div>
-            <textarea ref="scheduleTextArea" readonly v-bind:value="scheduleText" aria-label="Lịch dọn phòng dạng văn bản"></textarea>
+            <div class="housekeeping-text-head"><div><strong>Nội dung gửi lao công</strong><span>Chia theo buổi sáng, chiều, tối; trong mỗi buổi sắp theo giờ và phòng. Có thể sao chép từng buổi hoặc cả ngày để gửi Zalo.</span></div><button class="btn btn-primary btn-sm" type="button" v-bind:disabled="!scheduleText" v-on:click="copyScheduleText()">{{ copied === true ? 'Đã sao chép' : 'Sao chép cả ngày' }}</button></div>
+            <section class="housekeeping-text-section" v-for="section in scheduleSections" v-bind:key="section.key" v-bind:class="section.key">
+                <div class="housekeeping-text-section-head">
+                    <div><strong>{{ section.label }}</strong><span>{{ section.range }} · {{ section.count }} việc</span></div>
+                    <button class="btn btn-light btn-sm" type="button" v-bind:disabled="!section.text" v-on:click="copyScheduleText(section)">{{ copied === section.key ? 'Đã sao chép' : 'Sao chép buổi ' + section.label.toLowerCase() }}</button>
+                </div>
+                <textarea v-if="section.text" readonly v-bind:rows="section.rows" v-bind:value="section.text" v-bind:aria-label="'Lịch dọn phòng buổi ' + section.label.toLowerCase()"></textarea>
+                <p class="housekeeping-text-section-empty" v-else>Không có việc buổi {{ section.label.toLowerCase() }}.</p>
+            </section>
             <div class="housekeeping-schedule-empty" v-if="!scheduleText">Không có công việc phù hợp để tạo văn bản.</div>
         </div>
     </section>

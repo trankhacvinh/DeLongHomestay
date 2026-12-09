@@ -26,7 +26,7 @@ test('empty schedule text is empty', () => {
     assert.equal(text.call({ scheduleDays: [] }), '');
 });
 test('copy uses exactly the displayed schedule text', async () => {
-    const start = source.indexOf('            async copyScheduleText()');
+    const start = source.indexOf('            async copyScheduleText(');
     const end = source.indexOf('            async startTask(', start);
     const copied = [];
     const copy = new Function('navigator', 'setTimeout', `return {${source.slice(start, end)}}.copyScheduleText;`)(
@@ -40,7 +40,7 @@ test('manual scheduling warning is visible in both display and copied text', () 
     const result = text.call({ scheduleDays: [{ date: '2026-10-12', tasks: [{ time: '10:30', text: 'Dọn phòng', schedulingWarning: 'Trùng lao công' }] }], dateText: () => '12/10', taskTime: x => x.time });
     assert.equal(result, '12/10\n\n10:30 Dọn phòng [Cần xử lý: Trùng lao công]');
 });
-const loadBlock = source.slice(source.indexOf('            async loadSchedule()'), source.indexOf('            async copyScheduleText()'));
+const loadBlock = source.slice(source.indexOf('            async loadSchedule()'), source.indexOf('            async copyScheduleText('));
 function loader(api) { return new Function('DeLongApi', `return {${loadBlock}}.loadSchedule;`)(api); }
 test('refresh preserves textarea scroll when changed and retains data on failure', async () => {
     const area = { scrollTop: 230, scrollLeft: 12 }, next = { calendar: [{ date: '2026-10-11', tasks: [] }] };
@@ -70,4 +70,24 @@ test('light filter combines with task kind and never filters the text tab', () =
     vm.taskFilter='turnover'; assert.deepEqual(scheduleDays.call(vm)[0].tasks,[turnoverOn]);
     vm.lightFilter='off'; assert.deepEqual(scheduleDays.call(vm)[0].tasks,[off]);
     vm.mode='text';vm.taskFilter='all'; assert.deepEqual(scheduleDays.call(vm)[0].tasks,[on,off,turnoverOn]);
+});
+
+const sectionsBlock = source.slice(source.indexOf('            scheduleSections()'), source.indexOf('            scheduleText()'));
+const scheduleSections = new Function(`return {${sectionsBlock}}.scheduleSections;`)();
+test('text tab splits tasks into Sáng, Chiều, Tối with the same line format', () => {
+    const tasks = [{ time: '09:30', text: 'A' }, { time: '11:59', text: 'B' }, { time: '12:00', text: 'C' }, { time: '17:30', text: 'D' }, { time: '18:00', text: 'E' }, { time: '22:00', text: 'F' }];
+    const vm = { scheduleDays: [{ date: '2026-12-04', tasks }], dateText: () => '4/12', taskTime: x => x.time, $options: { computed: { scheduleText: text } } };
+    const sections = scheduleSections.call(vm);
+    assert.deepEqual(sections.map(x => x.label), ['Sáng', 'Chiều', 'Tối']);
+    assert.deepEqual(sections.map(x => x.text), ['4/12\n\n09:30 A\n\n11:59 B', '4/12\n\n12:00 C\n\n17:30 D', '4/12\n\n18:00 E\n\n22:00 F']);
+    assert.deepEqual(sections.map(x => x.count), [2, 2, 2]);
+});
+test('a shift with no task has empty text', () => {
+    const vm = { scheduleDays: [{ date: '2026-12-04', tasks: [{ time: '20:30', text: 'X' }] }], dateText: () => '4/12', taskTime: x => x.time, $options: { computed: { scheduleText: text } } };
+    const sections = scheduleSections.call(vm);
+    assert.deepEqual(sections.map(x => x.text), ['', '', '4/12\n\n20:30 X']);
+});
+test('housekeeping copy buttons call the method with explicit arguments', () => {
+    const page = fs.readFileSync('src/DeLong.Web/Pages/Admin/Housekeeping/Index.cshtml', 'utf8');
+    assert.doesNotMatch(page, /v-on:click="copyScheduleText"/);
 });

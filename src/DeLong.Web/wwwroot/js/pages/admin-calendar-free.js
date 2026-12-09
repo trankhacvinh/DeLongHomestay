@@ -253,7 +253,7 @@
         const prefs = readPrefs();
         let today = options.today || localToday();
         const state = {
-            view: prefs.view === 'list' ? 'list' : 'grid',
+            view: prefs.view === 'grid' ? 'grid' : 'list',
             date: today,
             from: today,
             width: clamp(Number(prefs.width) || 150, MIN_WIDTH, MAX_WIDTH),

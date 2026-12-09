@@ -85,6 +85,29 @@
             taskCount() {
                 return this.scheduleDays.reduce((total, day) => total + day.tasks.length, 0);
             },
+            // The text tab is split into Sáng / Chiều / Tối so each shift can be sent on its own.
+            scheduleSections() {
+                const sections = [
+                    { key: 'morning', label: 'Sáng', range: 'trước 12:00', days: [] },
+                    { key: 'afternoon', label: 'Chiều', range: '12:00 – 17:59', days: [] },
+                    { key: 'evening', label: 'Tối', range: 'từ 18:00', days: [] }
+                ];
+                for (const day of this.scheduleDays) {
+                    const buckets = sections.map(() => []);
+                    for (const task of day.tasks) {
+                        const hour = Number(String(this.taskTime(task)).slice(0, 2));
+                        buckets[hour < 12 ? 0 : hour < 18 ? 1 : 2].push(task);
+                    }
+                    buckets.forEach((tasks, index) => sections[index].days.push({ date: day.date, tasks }));
+                }
+                const scheduleText = this.$options.computed.scheduleText;
+                return sections.map(section => {
+                    const text = scheduleText.call({ scheduleDays: section.days, dateText: this.dateText, taskTime: this.taskTime });
+                    return { key: section.key, label: section.label, range: section.range, text,
+                        count: section.days.reduce((total, day) => total + day.tasks.length, 0),
+                        rows: Math.max(4, text.split('\n').length + 1) };
+                });
+            },
             scheduleText() {
                 return this.scheduleDays
                     .filter(day => day.tasks.length)
@@ -183,13 +206,14 @@
                     }
                 }
             },
-            async copyScheduleText() {
-                if (!this.scheduleText) return;
+            async copyScheduleText(section) {
+                const value = section?.text ?? this.scheduleText;
+                if (!value) return;
                 try {
-                    await navigator.clipboard.writeText(this.scheduleText);
+                    await navigator.clipboard.writeText(value);
                 } catch {
                     const input = document.createElement('textarea');
-                    input.value = this.scheduleText;
+                    input.value = value;
                     input.setAttribute('readonly', '');
                     input.style.position = 'fixed';
                     input.style.opacity = '0';
@@ -198,8 +222,8 @@
                     document.execCommand('copy');
                     input.remove();
                 }
-                this.copied = true;
-                this.notify('Đã sao chép lịch dọn phòng.', 'success');
+                this.copied = section?.key || true;
+                this.notify(section ? `Đã sao chép lịch dọn phòng buổi ${section.label.toLowerCase()}.` : 'Đã sao chép lịch dọn phòng.', 'success');
                 setTimeout(() => { this.copied = false; }, 2200);
             },
             async startTask(task) {
