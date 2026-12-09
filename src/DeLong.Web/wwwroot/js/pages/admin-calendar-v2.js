@@ -406,6 +406,9 @@
             app.form.roomAmount = Number(slot.price || 0);
             if (typeof app.notify === 'function') app.notify('Đã điền giờ linh hoạt. Giá phòng đang là mức gợi ý và có thể sửa.', 'success');
         });
+        // Branch setting "Khóa cả khung": guests cannot book this slot online, staff still can.
+        if (slot.overlapLock && typeof app.notify === 'function') app.$nextTick(() =>
+            app.notify('Lưu ý: khung này đang khóa với khách đặt online vì bị booking khác lấn sang. Bạn vẫn có thể tạo booking tay.', 'warning'));
     }
 
     function completedBookingsForSlot(slot) {

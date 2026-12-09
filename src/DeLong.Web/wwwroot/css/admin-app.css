@@ -117,6 +117,7 @@ body.sidebar-open .dl-overlay { opacity: 1; visibility: visible; }
 .toast-root { position: fixed; right: 1rem; bottom: 1rem; z-index: 2000; display: grid; gap: .5rem; }
 .admin-tabler .toast { position: fixed; right: 1rem; bottom: 1rem; z-index: 2000; max-width: min(26rem, calc(100vw - 2rem)); padding: .75rem 1rem; border: 0; border-radius: 4px; background: #123a3d; color: #fff; box-shadow: 0 12px 32px rgba(0, 0, 0, .22); }
 .admin-tabler .toast.error { background: #813c3c; }
+.admin-tabler .toast.warning { background: #fff1c2; color: #5c4200; }
 [v-cloak] { display: none !important; }
 
 /* Compact empty states inside cards. */

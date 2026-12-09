@@ -142,3 +142,5 @@ Migration `AddMobileCalendarAndTelegramEvents`: `properties.public_calendar_mobi
 ## 1.8.6 — ngưỡng thời gian còn lại của khung public
 
 `properties.public_minimum_remaining_minutes`: integer NOT NULL DEFAULT 120, miền cấu hình 0–720 phút (0 tắt). Chỉ chặn bán online khung đã bị lấn; tính theo khoảng liền mạch sau buffer dọn phòng. Migration AddPublicMinimumRemainingMinutes không sửa dữ liệu booking/payment/block. Chi tiết tại HOUSEKEEPING-CALENDAR-FEEDBACK-2026-10-17.md.
+
+`DataRoot/slot-overlap-lock-settings/{propertyId}.json` (`SlotOverlapLockSettingsStore`, không migration): `{ enabled, toleranceMinutes }`, mặc định tắt. Khi bật ("Khóa cả khung"), khung giờ bị booking (cộng 30 phút dọn phòng) hoặc lịch khóa phòng lấn quá `toleranceMinutes` (0–240) sẽ không bán online (lịch công khai, kiểm tra lúc gửi đơn, danh sách hạng phòng còn trống). Admin overview DTO trả `overlapLock` trên slot để Tổng quan tô xám và Phòng trống bỏ qua; nhân viên vẫn tạo booking tay được. Nhận sớm có phí vẫn dùng được phần trống của khung bị khóa.

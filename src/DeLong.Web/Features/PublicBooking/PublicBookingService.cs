@@ -418,16 +418,17 @@ public sealed class PublicBookingService(AppDbContext db, BookingService booking
             .ToListAsync(ct));
         var minimum = await db.Properties.AsNoTracking().Where(x => x.Id == propertyId)
             .Select(x => x.PublicMinimumRemainingMinutes).SingleAsync(ct);
+        var overlapLock = await GetSlotOverlapLockAsync(propertyId, ct);
 
         if (checkIn < nominalIn)
         {
             // Allow a request made a few minutes before the calendar refreshed: compare with "now" minus a grace period.
-            var earliest = StayExtensionPolicy.EarliestCheckIn(nominalIn, previousSlot, occupancy, minimum, DateTime.UtcNow.AddMinutes(-StayExtensionPolicy.RoundMinutes));
+            var earliest = StayExtensionPolicy.EarliestCheckIn(nominalIn, previousSlot, occupancy, minimum, DateTime.UtcNow.AddMinutes(-StayExtensionPolicy.RoundMinutes), overlapLock);
             if (earliest is null || checkIn < earliest) return (null, unavailable);
         }
         if (checkOut > nominalOut)
         {
-            var latest = StayExtensionPolicy.LatestCheckOut(nominalOut, nextSlot, occupancy, minimum);
+            var latest = StayExtensionPolicy.LatestCheckOut(nominalOut, nextSlot, occupancy, minimum, overlapLock);
             if (latest is null || checkOut > latest) return (null, unavailable);
         }
         var whole = AvailabilityIntervalProjector.Project(checkIn, checkOut, occupancy);
@@ -460,9 +461,12 @@ public sealed class PublicBookingService(AppDbContext db, BookingService booking
         bookings.AddRange(blocks);
         var minimum = await db.Properties.AsNoTracking().Where(x => x.Id == propertyId)
             .Select(x => x.PublicMinimumRemainingMinutes).SingleAsync(cancellationToken);
+        var overlapLock = await GetSlotOverlapLockAsync(propertyId, cancellationToken);
         foreach (var slot in selectedSlots)
         {
             var part = AvailabilityIntervalProjector.Project(slot.CheckInUtc, slot.CheckOutUtc, bookings);
+            if (part.Free.Count == 1 && PublicRemainingTimePolicy.IsLockedByOverlap(slot.CheckInUtc, slot.CheckOutUtc, part.Free[0], overlapLock))
+                return (null, new PublicBookingError("slot_overlap_locked", $"Khung {slot.RateName} đã bị lượt khách trước lấn sang nên không nhận đặt online. Vui lòng chọn khung khác hoặc liên hệ Home."));
             if (part.Free.Count == 1 && PublicRemainingTimePolicy.IsTooShort(slot.CheckInUtc, slot.CheckOutUtc, part.Free[0], minimum))
                 return (null, new PublicBookingError("remaining_time_too_short", $"Khung {slot.RateName} còn tối đa {minimum} phút sau khi dành thời gian dọn phòng, không đủ để đặt online. Vui lòng chọn khung khác hoặc liên hệ Home."));
         }
@@ -575,6 +579,7 @@ public sealed class PublicBookingService(AppDbContext db, BookingService booking
         var blocks = await db.RoomBookingBlocks.AsNoTracking().Where(x => x.PropertyId == propertyId && x.CancelledAtUtc == null &&
             x.StartUtc < windowEndUtc && windowStartUtc < x.EndUtc).ToListAsync(ct);
         var minimum = await db.Properties.AsNoTracking().Where(x => x.Id == propertyId).Select(x => x.PublicMinimumRemainingMinutes).SingleAsync(ct);
+        var overlapLock = await GetSlotOverlapLockAsync(propertyId, ct);
         HashSet<(Guid RoomId, Guid RateId)> unavailable = [];
         foreach (var rate in rates)
         {
@@ -584,7 +589,7 @@ public sealed class PublicBookingService(AppDbContext db, BookingService booking
                 .Concat(blocks.Where(x => x.RoomId == rate.RoomId).Select(x => new AvailabilityOccupancyInput(
                     x.Id, BookingStatus.Confirmed, x.StartUtc, x.EndUtc)));
             var projection = AvailabilityIntervalProjector.Project(range.CheckInUtc, range.CheckOutUtc, occupancy);
-            if (projection.Free.Count != 1 || PublicRemainingTimePolicy.IsTooShort(range.CheckInUtc, range.CheckOutUtc, projection.Free[0], minimum))
+            if (projection.Free.Count != 1 || PublicRemainingTimePolicy.IsTooShort(range.CheckInUtc, range.CheckOutUtc, projection.Free[0], minimum, overlapLock))
                 unavailable.Add((rate.RoomId, rate.Id));
         }
         return unavailable;
@@ -600,5 +605,9 @@ public sealed class PublicBookingService(AppDbContext db, BookingService booking
         var inLocal = DateTime.SpecifyKind(arrival.ToDateTime(checkIn), DateTimeKind.Unspecified); var outLocal = DateTime.SpecifyKind(departure.ToDateTime(checkOut), DateTimeKind.Unspecified);
         return (TimeZoneInfo.ConvertTimeToUtc(inLocal, tz), TimeZoneInfo.ConvertTimeToUtc(outLocal, tz));
     }
+    private Task<SlotOverlapLockSettings> GetSlotOverlapLockAsync(Guid propertyId, CancellationToken ct) =>
+        storagePaths is null
+            ? Task.FromResult(SlotOverlapLockSettings.Defaults)
+            : new SlotOverlapLockSettingsStore(storagePaths).GetAsync(propertyId, ct);
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

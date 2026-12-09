@@ -241,6 +241,14 @@ public static class BookingCoreV2Endpoints
             var (settings, error) = await new StayExtensionSettingsStore(paths).SaveAsync(propertyId, request, ct);
             return error is null ? Results.Ok(settings) : Problem("invalid_stay_extension", error, StatusCodes.Status400BadRequest);
         }).AddEndpointFilter<ApiAntiforgeryFilter>();
+        policyGroup.MapGet("/slot-overlap-lock", async (Guid propertyId, StoragePaths paths, CancellationToken ct) =>
+            Results.Ok(await new SlotOverlapLockSettingsStore(paths).GetAsync(propertyId, ct)));
+        policyGroup.MapPut("/slot-overlap-lock", async (Guid propertyId, UpdateSlotOverlapLockRequest request, AppDbContext db, StoragePaths paths, CancellationToken ct) =>
+        {
+            if (!await db.Properties.AnyAsync(x => x.Id == propertyId, ct)) return Results.NotFound();
+            var (settings, error) = await new SlotOverlapLockSettingsStore(paths).SaveAsync(propertyId, request, ct);
+            return error is null ? Results.Ok(settings) : Problem("invalid_slot_overlap_lock", error, StatusCodes.Status400BadRequest);
+        }).AddEndpointFilter<ApiAntiforgeryFilter>();
         policyGroup.MapGet("/calendar-layout", async (Guid propertyId, AppDbContext db, CancellationToken ct) =>
         {
             var value = await db.Properties.AsNoTracking().Where(x => x.Id == propertyId)
