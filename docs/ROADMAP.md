@@ -230,6 +230,7 @@
 
 - [x] Source: Văn bản mặc định, bỏ tab tình trạng, filter đèn; giải thích màu và ưu tiên ghi chú; thống kê toàn cơ sở theo ngày có chi tiết.
 - [x] Ngưỡng khung bị lấn còn tối đa 120 phút áp dụng API/public, cấu hình DB 0–720; migration AddPublicMinimumRemainingMinutes.
+- [x] Tùy chọn theo chi nhánh "Khóa cả khung" khi bị booking lấn (dung sai phút), Tổng quan tô xám, Phòng trống bỏ qua; lưu JSON trong DataRoot, không migration.
 - [x] 61 .NET tests, 102 JavaScript tests và Chrome fixture mobile/desktop đạt.
 - [ ] Publish/migrate/deploy và UAT tài khoản/điện thoại thật. Xem [bàn giao](HOUSEKEEPING-CALENDAR-FEEDBACK-2026-10-17.md).
 

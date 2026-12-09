@@ -118,7 +118,7 @@
     // The API gives each slot's booked pieces (clipped to the slot). A booking is rebuilt from its
     // pieces (earliest start → latest end), so a stay that crosses a cleaning break stays whole.
     // Bookable time is the union of the room's slots (Nightly slots only when the room has nothing else).
-    // Free windows = bookable time minus bookings, cut at "now", 2 hours or longer.
+    // Free windows = bookable time minus bookings (and slots locked by overlap), cut at "now", 2 hours or longer.
     function freeWindows(room, options) {
         options = options || {};
         const minMinutes = options.minMinutes ?? MIN_FREE_MINUTES;
@@ -142,6 +142,10 @@
             if (stay) { stay[0] = Math.min(stay[0], start); stay[1] = Math.max(stay[1], end); }
             else stays.set(key, [start, end]);
         }));
+        // Branch setting "Khóa cả khung": a slot a booking runs into cannot be sold, so it counts as busy.
+        all.forEach(slot => {
+            if (slot.overlapLock) stays.set(`lock|${slot.rateId}|${slot.startUtc}`, [new Date(slot.startUtc).getTime(), new Date(slot.endUtc).getTime()]);
+        });
         const busy = mergeRanges([...stays.values()], 0);
 
         const result = [];
@@ -226,6 +230,7 @@
             .filter(slot => Number(slot.rateType) !== 2)
             .sort((a, b) => new Date(a.startUtc) - new Date(b.startUtc))
             .forEach(slot => {
+                if (slot.overlapLock) return;
                 const gaps = (slot.free || [])
                     .map(range => ({ startUtc: new Date(Math.max(new Date(range.startUtc).getTime(), now)).toISOString(), endUtc: range.endUtc }))
                     .filter(range => minutes(range) >= MIN_FREE_MINUTES);

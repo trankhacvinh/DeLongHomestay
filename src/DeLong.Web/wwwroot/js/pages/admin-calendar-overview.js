@@ -425,6 +425,7 @@
                         td.classList.add(`state-${slot.state}`);
                         if (item.room.isBookingLocked) td.classList.add('room-locked');
                         const previous = columnIndex > 0 ? day.slots[columnIndex - 1] : null;
+                        if (slot.overlapLock && !item.room.isBookingLocked) drawOverlapLock(td, slot, item.property.timeZoneId);
                         (slot.occupied || []).forEach((range, rangeIndex) => {
                             const visual = bookingVisual(range, item.property.colors);
                             const position = segmentPosition(range.startUtc, range.endUtc, slot);
@@ -461,6 +462,25 @@
                 viewport.scrollLeft = position.left;
                 viewport.scrollTop = position.top;
             }
+        }
+
+        // The branch locks whole slots that a booking runs into: guests cannot book the rest online,
+        // so the free part is greyed. Staff can still tap it to create a booking by hand.
+        function drawOverlapLock(td, slot, timeZone) {
+            td.classList.add('overlap-locked');
+            const causes = (slot.overlapLock.causes || []).map(cause => {
+                const who = cause.isRoomBlock ? 'Lịch khóa phòng' : (cause.customerName || 'Khách');
+                return `${who} ${timeText(cause.startUtc, timeZone)}–${timeText(cause.endUtc, timeZone)}`;
+            });
+            td.title = `Khung bị khóa vì bị lấn${causes.length ? `: ${causes.join(', ')}` : ''}. Khách không đặt online được; nhân viên vẫn tạo booking tay được.`;
+            const free = slot.free || [];
+            if (!free.length) return;
+            const widest = free.reduce((best, r) => (new Date(r.endUtc) - new Date(r.startUtc)) > (new Date(best.endUtc) - new Date(best.startUtc)) ? r : best, free[0]);
+            const position = segmentPosition(widest.startUtc, widest.endUtc, slot);
+            const label = el('span', 'cal-ov-lock', 'Khóa · bị lấn');
+            label.style.left = `${position.left}%`;
+            label.style.width = `${position.width}%`;
+            td.appendChild(label);
         }
 
         function headerHeight() {

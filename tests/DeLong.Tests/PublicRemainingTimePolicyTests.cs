@@ -34,4 +34,39 @@ public sealed class PublicRemainingTimePolicyTests
         Assert.True(PublicRemainingTimePolicy.IsTooShort(start, end, new(end.AddHours(-2), end), 120));
         Assert.False(PublicRemainingTimePolicy.IsTooShort(start, end, new(start, end.AddMinutes(-30)), 120));
     }
+
+    // Slot 14:30–17:30; the guest before stays to 14:40, cleaning makes the slot free from 15:10.
+    [Fact]
+    public void Lock_whole_slot_blocks_any_intrusion_even_with_a_long_rest()
+    {
+        var start = new DateTime(2031, 1, 1, 7, 30, 0, DateTimeKind.Utc);
+        var end = start.AddHours(3);
+        var free = new AvailabilityRangeDto(start.AddMinutes(40), end);
+        Assert.False(PublicRemainingTimePolicy.IsTooShort(start, end, free, 120));
+        Assert.True(PublicRemainingTimePolicy.IsTooShort(start, end, free, 120, new SlotOverlapLockSettings(true, 0)));
+        Assert.True(PublicRemainingTimePolicy.IsLockedByOverlap(start, end, free, new SlotOverlapLockSettings(true, 0)));
+        Assert.False(PublicRemainingTimePolicy.IsLockedByOverlap(start, end, free, new SlotOverlapLockSettings(false, 0)));
+        Assert.False(PublicRemainingTimePolicy.IsLockedByOverlap(start, end, free, null));
+    }
+
+    [Theory]
+    [InlineData(15, 15, false)]
+    [InlineData(16, 15, true)]
+    [InlineData(1, 0, true)]
+    public void Lock_whole_slot_ignores_intrusions_within_tolerance(int lostMinutes, int tolerance, bool locked)
+    {
+        var start = new DateTime(2031, 1, 1, 7, 30, 0, DateTimeKind.Utc);
+        var end = start.AddHours(3);
+        var settings = new SlotOverlapLockSettings(true, tolerance);
+        Assert.Equal(locked, PublicRemainingTimePolicy.IsLockedByOverlap(start, end, new(start.AddMinutes(lostMinutes), end), settings));
+        Assert.Equal(locked, PublicRemainingTimePolicy.IsLockedByOverlap(start, end, new(start, end.AddMinutes(-lostMinutes)), settings));
+    }
+
+    [Fact]
+    public void Lock_whole_slot_never_blocks_an_untouched_slot()
+    {
+        var start = new DateTime(2031, 1, 1, 7, 30, 0, DateTimeKind.Utc);
+        var end = start.AddHours(3);
+        Assert.False(PublicRemainingTimePolicy.IsTooShort(start, end, new(start, end), 120, new SlotOverlapLockSettings(true, 0)));
+    }
 }

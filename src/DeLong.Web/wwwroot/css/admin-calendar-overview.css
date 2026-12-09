@@ -169,3 +169,7 @@ tr.today .cal-ov-cell{background-color:#f4fbf9}
 .cal-ov-card-val{font-weight:600;overflow-wrap:anywhere}
 .cal-ov-card-row.is-note .cal-ov-card-val{font-weight:400;white-space:pre-line}
 .cal-ov-card-room{margin-top:6px;padding-top:6px;border-top:1px solid #e3eae8;font-size:11px;color:#5f716e}
+/* Slot locked because a booking runs into it (branch setting "Khóa cả khung"). */
+.cal-ov-cell.overlap-locked,.cal-ov-cell.overlap-locked:hover{background:repeating-linear-gradient(135deg,#eceff0 0 6px,#dde3e1 6px 12px)}
+.cal-ov-lock{position:absolute;top:1px;bottom:1px;display:flex;align-items:center;justify-content:center;padding:0 3px;overflow:hidden;color:#5f6b69;font-size:10px;font-weight:700;line-height:1.05;text-align:center;pointer-events:none}
+.cal-ov-viewport.is-compact .cal-ov-lock{font-size:9px}

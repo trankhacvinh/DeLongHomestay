@@ -39,7 +39,17 @@ public sealed record AdminAvailabilitySlotDto(
     string State,
     double OccupiedRatio,
     IReadOnlyList<AdminAvailabilityOccupancyDto> Occupied,
-    IReadOnlyList<AvailabilityRangeDto> Free);
+    IReadOnlyList<AvailabilityRangeDto> Free,
+    AdminSlotOverlapLockDto? OverlapLock = null);
+
+/// <summary>
+/// Set on a slot that guests cannot book online because the branch locks whole slots that a booking
+/// (plus the 30-minute cleaning buffer) runs into. <see cref="Causes"/> are the stays doing it, with real times.
+/// Staff can still create a booking there by hand.
+/// </summary>
+public sealed record AdminSlotOverlapLockDto(IReadOnlyList<AdminSlotOverlapCauseDto> Causes);
+
+public sealed record AdminSlotOverlapCauseDto(string CustomerName, DateTime StartUtc, DateTime EndUtc, bool IsRoomBlock);
 
 /// <summary>
 /// One calendar row. <see cref="OutsideSlots"/> lists stays on this local date that touch none of the
@@ -272,6 +282,17 @@ public sealed class AvailabilityIntervalService(
         var bookingIds = (calendar.Count > 0 ? calendar[0].Occupancy : Array.Empty<AvailabilityOccupancyInput>())
             .Where(x => !x.IsRoomBlock).Select(x => x.BookingId).Distinct().ToArray();
         var displays = await BookingScheduleDisplay.LoadAsync(db, propertyId, bookingIds, cancellationToken);
+        var overlapLock = room.IsBookingLocked
+            ? SlotOverlapLockSettings.Defaults
+            : await new SlotOverlapLockSettingsStore(storagePaths).GetAsync(propertyId, cancellationToken);
+        // The web uses a 30-minute cleaning buffer around bookings (room blocks are not padded); mirror it here.
+        IReadOnlyList<AvailabilityOccupancyInput> publicOccupancy = overlapLock.Enabled && calendar.Count > 0
+            ? calendar[0].Occupancy.Select(x => x.IsRoomBlock ? x : x with
+            {
+                StartUtc = x.StartUtc.AddMinutes(-PublicTurnoverMinutes),
+                EndUtc = x.EndUtc.AddMinutes(PublicTurnoverMinutes)
+            }).ToList()
+            : [];
         return new AdminRoomAvailabilityDto(
             propertyId, room.Id, room.Code, room.Name, property.TimeZoneId, from, days,
             calendar.Select(day => new AdminAvailabilityDayDto(
@@ -285,7 +306,8 @@ public sealed class AvailabilityIntervalService(
                         displays.GetValueOrDefault(x.BookingId)?.IsFlexibleTime ?? x.IsFlexibleTime,
                         displays.GetValueOrDefault(x.BookingId)?.IsMixedSlot ?? x.IsMixedSlot,
                         x.IsRoomBlock, x.BlockReason, x.DisplayColor, x.ActualStartUtc, x.ActualEndUtc, ShortNote(x.Note))).ToList(),
-                    slot.Projection.Free)).ToList(),
+                    slot.Projection.Free,
+                    OverlapLockFor(slot, publicOccupancy, overlapLock))).ToList(),
                 OutsideSlotsFor(day, displays))).ToList(), room.IsBookingLocked, room.BookingLockReason, room.BookingLockedAtUtc, room.BookingLockedByName);
     }
 
@@ -327,6 +349,27 @@ public sealed class AvailabilityIntervalService(
 
     public const int MaxRoomsPerPublicBatch = 24;
 
+    private const int PublicTurnoverMinutes = 30;
+
+    private static AdminSlotOverlapLockDto? OverlapLockFor(
+        AvailabilitySlot slot,
+        IReadOnlyList<AvailabilityOccupancyInput> publicOccupancy,
+        SlotOverlapLockSettings settings)
+    {
+        if (!settings.Enabled || publicOccupancy.Count == 0) return null;
+        var projection = AvailabilityIntervalProjector.Project(slot.StartUtc, slot.EndUtc, publicOccupancy);
+        // Untouched slots stay open and fully taken slots are already drawn as booked.
+        if (projection.Occupied.Count == 0 || projection.Free.Count == 0) return null;
+        if (projection.Free.Count == 1 &&
+            !PublicRemainingTimePolicy.IsLockedByOverlap(slot.StartUtc, slot.EndUtc, projection.Free[0], settings))
+            return null;
+        return new AdminSlotOverlapLockDto(projection.Occupied
+            .GroupBy(x => x.BookingId)
+            .Select(x => x.First())
+            .Select(x => new AdminSlotOverlapCauseDto(x.CustomerName, x.ActualStartUtc, x.ActualEndUtc, x.IsRoomBlock))
+            .ToList());
+    }
+
     private async Task<PublicRoomAvailabilityDto?> BuildPublicRoomAsync(
         PublicPropertyContext property,
         Guid roomId,
@@ -345,6 +388,7 @@ public sealed class AvailabilityIntervalService(
         var pricingSettings = await pricingService.GetSettingsAsync(property.Id, cancellationToken);
         var stayExtension = await new StayExtensionSettingsStore(storagePaths).GetAsync(property.Id, cancellationToken);
         var stayExtensionPrice = room.IsBookingLocked ? null : stayExtension.PriceFor(room.Id);
+        var overlapLock = await new SlotOverlapLockSettingsStore(storagePaths).GetAsync(property.Id, cancellationToken);
         var nowUtc = DateTime.UtcNow;
         return new PublicRoomAvailabilityDto(
             room.Id, room.Code, room.Name, room.FullDayPricingEnabled, room.FullDayPrice, room.UseWeekdayFullDayPriceOnWeekend, room.WeekendFullDayPrice,
@@ -357,7 +401,8 @@ public sealed class AvailabilityIntervalService(
                     var bookable = !room.IsBookingLocked && slot.Projection.Free.Count == 1 ? slot.Projection.Free[0] : null;
                     var adjusted = bookable is not null &&
                                    (bookable.StartUtc > slot.StartUtc || bookable.EndUtc < slot.EndUtc);
-                    var tooShort = bookable is not null && PublicRemainingTimePolicy.IsTooShort(slot.StartUtc, slot.EndUtc, bookable, room.PublicMinimumRemainingMinutes);
+                    var lockedByOverlap = bookable is not null && PublicRemainingTimePolicy.IsLockedByOverlap(slot.StartUtc, slot.EndUtc, bookable, overlapLock);
+                    var tooShort = bookable is not null && PublicRemainingTimePolicy.IsTooShort(slot.StartUtc, slot.EndUtc, bookable, room.PublicMinimumRemainingMinutes, overlapLock);
                     if (tooShort) bookable = null;
                     DateTime? early = null, late = null;
                     if (stayExtensionPrice is not null && bookable is not null && slot.RateType != RoomRateType.Nightly)
@@ -367,11 +412,11 @@ public sealed class AvailabilityIntervalService(
                         if (stayExtension.EarlyCheckInEnabled && bookable.StartUtc == slot.StartUtc && index > 0)
                             early = StayExtensionPolicy.EarliestCheckIn(slot.StartUtc,
                                 new AvailabilityRangeDto(timed[index - 1].StartUtc, timed[index - 1].EndUtc),
-                                day.Occupancy, room.PublicMinimumRemainingMinutes, nowUtc);
+                                day.Occupancy, room.PublicMinimumRemainingMinutes, nowUtc, overlapLock);
                         if (stayExtension.LateCheckOutEnabled && bookable.EndUtc == slot.EndUtc && index >= 0 && index < timed.Count - 1)
                             late = StayExtensionPolicy.LatestCheckOut(slot.EndUtc,
                                 new AvailabilityRangeDto(timed[index + 1].StartUtc, timed[index + 1].EndUtc),
-                                day.Occupancy, room.PublicMinimumRemainingMinutes);
+                                day.Occupancy, room.PublicMinimumRemainingMinutes, overlapLock);
                     }
                     return new PublicAvailabilitySlotDto(
                         slot.RateId, slot.RateName, slot.RateType, slot.Price,
@@ -383,7 +428,7 @@ public sealed class AvailabilityIntervalService(
                         slot.Projection.Free,
                         bookable?.StartUtc,
                         bookable?.EndUtc,
-                        tooShort ? "Khung còn lại quá ngắn để đặt online. Vui lòng chọn khung khác hoặc liên hệ Home." : adjusted ? "Thời gian được điều chỉnh theo lịch khóa phòng hoặc để dành 30 phút dọn phòng giữa hai lượt khách." : null,
+                        lockedByOverlap ? "Khung này đã bị lượt khách trước lấn sang nên không nhận đặt online. Vui lòng chọn khung khác hoặc liên hệ Home." : tooShort ? "Khung còn lại quá ngắn để đặt online. Vui lòng chọn khung khác hoặc liên hệ Home." : adjusted ? "Thời gian được điều chỉnh theo lịch khóa phòng hoặc để dành 30 phút dọn phòng giữa hai lượt khách." : null,
                         early,
                         late);
                 }).ToList(),

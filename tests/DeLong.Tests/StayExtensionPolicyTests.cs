@@ -38,6 +38,16 @@ public sealed class StayExtensionPolicyTests
     }
 
     [Fact]
+    public void A_previous_slot_locked_by_overlap_offers_its_free_part_as_early_check_in()
+    {
+        // Same stay as above, but the branch locks whole slots that a booking runs into, so 12:30–15:00
+        // is no longer sold online and the next slot's guest may check in early instead.
+        var occupancy = new[] { Guest(At(9), At(12)) };
+        Assert.Equal(At(12, 30), StayExtensionPolicy.EarliestCheckIn(Slot2.StartUtc, Slot1, occupancy, 120, LongAgo,
+            new SlotOverlapLockSettings(true, 0)));
+    }
+
+    [Fact]
     public void No_early_check_in_when_cleaning_ends_less_than_30_minutes_before_the_slot()
     {
         var occupancy = new[] { Guest(At(12), At(14, 40)) };

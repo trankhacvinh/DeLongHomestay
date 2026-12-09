@@ -20,14 +20,15 @@ public static class StayExtensionPolicy
         AvailabilityRangeDto? previousSlot,
         IReadOnlyList<AvailabilityOccupancyInput> occupancy,
         int minimumRemainingMinutes,
-        DateTime notBeforeUtc)
+        DateTime notBeforeUtc,
+        SlotOverlapLockSettings? overlapLock = null)
     {
         if (previousSlot is null || previousSlot.EndUtc > slotStartUtc) return null;
         var before = occupancy.Where(x => x.StartUtc < slotStartUtc && x.EndUtc > previousSlot.StartUtc).ToList();
         if (before.Count == 0) return null;
         var earliest = RoundUp(Max(before.Max(x => x.EndUtc), notBeforeUtc));
         if (earliest > slotStartUtc.AddMinutes(-MinimumShiftMinutes)) return null;
-        if (IsSellableOnline(previousSlot, occupancy, minimumRemainingMinutes)) return null;
+        if (IsSellableOnline(previousSlot, occupancy, minimumRemainingMinutes, overlapLock)) return null;
         return earliest;
     }
 
@@ -35,14 +36,15 @@ public static class StayExtensionPolicy
         DateTime slotEndUtc,
         AvailabilityRangeDto? nextSlot,
         IReadOnlyList<AvailabilityOccupancyInput> occupancy,
-        int minimumRemainingMinutes)
+        int minimumRemainingMinutes,
+        SlotOverlapLockSettings? overlapLock = null)
     {
         if (nextSlot is null || nextSlot.StartUtc < slotEndUtc) return null;
         var after = occupancy.Where(x => x.EndUtc > slotEndUtc && x.StartUtc < nextSlot.EndUtc).ToList();
         if (after.Count == 0) return null;
         var latest = RoundDown(after.Min(x => x.StartUtc));
         if (latest < slotEndUtc.AddMinutes(MinimumShiftMinutes)) return null;
-        if (IsSellableOnline(nextSlot, occupancy, minimumRemainingMinutes)) return null;
+        if (IsSellableOnline(nextSlot, occupancy, minimumRemainingMinutes, overlapLock)) return null;
         return latest;
     }
 
@@ -74,11 +76,12 @@ public static class StayExtensionPolicy
         return hours == 0 ? $"{rest} phút" : rest == 0 ? $"{hours} tiếng" : $"{hours} tiếng {rest} phút";
     }
 
-    private static bool IsSellableOnline(AvailabilityRangeDto slot, IReadOnlyList<AvailabilityOccupancyInput> occupancy, int minimumRemainingMinutes)
+    private static bool IsSellableOnline(AvailabilityRangeDto slot, IReadOnlyList<AvailabilityOccupancyInput> occupancy, int minimumRemainingMinutes,
+        SlotOverlapLockSettings? overlapLock)
     {
         var projection = AvailabilityIntervalProjector.Project(slot.StartUtc, slot.EndUtc, occupancy);
         return projection.Free.Count == 1 &&
-               !PublicRemainingTimePolicy.IsTooShort(slot.StartUtc, slot.EndUtc, projection.Free[0], minimumRemainingMinutes);
+               !PublicRemainingTimePolicy.IsTooShort(slot.StartUtc, slot.EndUtc, projection.Free[0], minimumRemainingMinutes, overlapLock);
     }
 
     private static DateTime Max(DateTime left, DateTime right) => left > right ? left : right;

@@ -253,6 +253,7 @@ input:disabled,select:disabled,textarea:disabled { background:#f3f5f4; color:#7d
 /* Toast / states */
 .toast { position:fixed; right:24px; bottom:24px; z-index:120; max-width:420px; padding:12px 15px; border:1px solid rgba(255,255,255,.12); border-radius:12px; background:var(--brand-900); color:#fff; box-shadow:var(--shadow-md); font-size:13px; animation:modal-in .18s ease both; }
 .toast.error { background:#813c3c; }
+.toast.warning { background:#fff1c2; color:#5c4200; }
 .empty-state { padding:42px 22px!important; text-align:center!important; color:var(--muted); }
 .empty-state strong { display:block; margin-bottom:5px; color:var(--text-soft); }
 

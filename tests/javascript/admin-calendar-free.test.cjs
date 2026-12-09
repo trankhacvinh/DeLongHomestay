@@ -94,3 +94,21 @@ test('Rows: an overnight window sits on its evening row; a long window shows on 
     assert.equal(windowLabel(rows[2].items[0].win, '2026-12-04', TZ), '09:30 03/12 → 15:00 04/12');
     assert.equal(windowLabel(rows[2].items[1].win, '2026-12-04', TZ), '16:00 → …');
 });
+
+// ---- Khóa cả khung: slots a booking runs into are left out -------------------------------------
+test('A slot locked by overlap is not offered in the list and is busy in the timeline', () => {
+    const day = dayOf(2, [{ id: 'x', s: at(2, '10:00'), e: at(2, '15:10') }]);
+    day.slots[1].overlapLock = { causes: [{ customerName: 'Khách A', startUtc: at(2, '10:00'), endUtc: at(2, '15:10'), isRoomBlock: false }] };
+    day.slots[1].free = [{ startUtc: at(2, '15:10'), endUtc: at(2, '19:30') }];
+    const windows = freeWindows({ calendar: [day] }, { now: early });
+    assert.equal(windows.length, 1);
+    assert.equal(windows[0].start, Date.parse(at(2, '19:30')));
+    const listed = freeSlots({ calendar: [day] }, TZ, { now: early });
+    assert.ok(!listed.some(item => item.time === '15:00–19:30'));
+});
+
+test('Without the lock the rest of a partly booked slot is still free', () => {
+    const day = dayOf(2, [{ id: 'x', s: at(2, '10:00'), e: at(2, '15:10') }]);
+    const windows = freeWindows({ calendar: [day] }, { now: early });
+    assert.equal(windows[0].start, Date.parse(at(2, '15:10')));
+});

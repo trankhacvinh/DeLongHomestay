@@ -11,6 +11,7 @@
     let calendarSettings = null;
     let publicCalendarLayout = null;
     let stayExtension = null;
+    let overlapLock = null;
     let saving = false;
 
     function numberValue(panel, name, fallback) {
@@ -22,6 +23,7 @@
         renderPolicy();
         renderCalendarSettings();
         renderPublicCalendarLayout();
+        renderSlotOverlap();
         renderStayExtension();
     }
 
@@ -100,16 +102,79 @@
         const panel = document.createElement('section');
         panel.className = 'panel booking-policy-settings';
         panel.dataset.publicCalendarLayout = 'true';
-        panel.innerHTML = '<div class="panel-head"><h2>Lịch công khai trên điện thoại</h2></div><div class="panel-body"><label class="check-row"><input type="checkbox" data-mobile-all-rooms> Hiện tất cả phòng trên cùng bảng, kéo ngang để xem</label><p class="small muted">Tắt để quay lại giao diện từng phòng như cũ. Cấu hình được lưu theo cơ sở.</p><label class="field">Khung bị lấn: chặn đặt online khi còn tối đa (phút)<input data-minimum-remaining type="number" min="0" max="720" step="1"></label><p class="small muted">Mặc định 120 phút, tính sau thời gian dọn phòng. Nhập 0 để tắt ngưỡng; không áp dụng cho khung còn nguyên.</p><button type="button" class="btn btn-primary">Lưu cấu hình lịch công khai</button><p data-layout-result role="status"></p></div>';
+        panel.innerHTML = '<div class="panel-head"><h2>Lịch công khai trên điện thoại</h2></div><div class="panel-body"><label class="check-row"><input type="checkbox" data-mobile-all-rooms> Hiện tất cả phòng trên cùng bảng, kéo ngang để xem</label><p class="small muted">Tắt để quay lại giao diện từng phòng như cũ. Cấu hình được lưu theo cơ sở.</p><button type="button" class="btn btn-primary">Lưu cấu hình lịch công khai</button><p data-layout-result role="status"></p></div>';
         panel.querySelector('input').checked = publicCalendarLayout.allRoomsOnMobile;
-        panel.querySelector('[data-minimum-remaining]').value = publicCalendarLayout.minimumRemainingMinutes ?? 120;
         panel.querySelector('button').addEventListener('click', async event => {
             const button = event.currentTarget;
             button.disabled = true;
             try {
-                publicCalendarLayout = await DeLongApi.put(`/api/admin/properties/${propertyId}/booking-policy/calendar-layout`, { allRoomsOnMobile: panel.querySelector('input').checked, minimumRemainingMinutes: Number(panel.querySelector('[data-minimum-remaining]').value) });
+                publicCalendarLayout = await DeLongApi.put(`/api/admin/properties/${propertyId}/booking-policy/calendar-layout`, { allRoomsOnMobile: panel.querySelector('input').checked });
                 panel.querySelector('[data-layout-result]').textContent = 'Đã lưu. Tải lại lịch công khai để áp dụng.';
             } catch (error) { panel.querySelector('[data-layout-result]').textContent = error.message || 'Không thể lưu'; }
+            finally { button.disabled = false; }
+        });
+        target.appendChild(panel);
+    }
+
+    // What to do with a slot that a booking (plus cleaning time) runs into: sell the rest, or lock the whole slot.
+    function renderSlotOverlap() {
+        const target = root.querySelector('[data-booking-policy-tab]');
+        if (!target || !publicCalendarLayout || !overlapLock || target.querySelector('[data-slot-overlap]')) return;
+        const panel = document.createElement('section');
+        panel.className = 'panel booking-policy-settings slot-overlap-settings';
+        panel.dataset.slotOverlap = 'true';
+        panel.innerHTML = `<div class="panel-head"><h2>Khung giờ bị booking lấn sang</h2></div>
+            <div class="panel-body">
+                <p class="small muted">Khi một booking (cộng 30 phút dọn phòng) chạm vào một phần của khung giờ, xử lý khung đó thế nào? Cấu hình lưu riêng cho chi nhánh này.</p>
+                <label class="slot-overlap-option"><input type="radio" name="slot-overlap-mode" value="remaining">
+                    <span><strong>Bán phần còn lại</strong>
+                    Khách vẫn đặt online được phần còn trống, trừ khi phần đó chỉ còn tối đa
+                    <input data-minimum-remaining type="number" min="0" max="720" step="1" aria-label="Số phút còn lại tối đa bị chặn"> phút.
+                    <small class="muted">Mặc định 120. Nhập 0 để luôn bán phần còn lại.</small></span></label>
+                <label class="slot-overlap-option"><input type="radio" name="slot-overlap-mode" value="lock">
+                    <span><strong>Khóa cả khung</strong>
+                    Bị lấn là khách không đặt online được khung đó. Lịch Tổng quan tô xám cả khung, tab Phòng trống bỏ qua khung đó. Nhân viên vẫn tạo booking tay được.
+                    <span class="slot-overlap-tolerance">Bỏ qua nếu chỉ lấn tối đa
+                    <input data-overlap-tolerance type="number" min="0" max="240" step="5" aria-label="Số phút lấn được bỏ qua"> phút
+                    <small class="muted">(0 = lấn bao nhiêu cũng khóa, tính cả 30 phút dọn phòng)</small></span></span></label>
+                <p class="small muted">Ví dụ khung 11:00–14:00 và 14:30–17:30: khách ở 11:00 → 14:40, dọn phòng tới 15:10. "Bán phần còn lại" vẫn bán 15:10–17:30; "Khóa cả khung" khóa cả khung 14:30–17:30.</p>
+                <button type="button" class="btn btn-primary" data-overlap-save>Lưu cấu hình</button>
+                <p data-overlap-result role="status"></p>
+            </div>`;
+        const radios = [...panel.querySelectorAll('input[name="slot-overlap-mode"]')];
+        const minimumInput = panel.querySelector('[data-minimum-remaining]');
+        const toleranceInput = panel.querySelector('[data-overlap-tolerance]');
+        function sync() {
+            const lock = radios.find(x => x.checked)?.value === 'lock';
+            minimumInput.disabled = lock;
+            toleranceInput.disabled = !lock;
+        }
+        radios.forEach(radio => {
+            radio.checked = radio.value === (overlapLock.enabled ? 'lock' : 'remaining');
+            radio.addEventListener('change', sync);
+        });
+        minimumInput.value = publicCalendarLayout.minimumRemainingMinutes ?? 120;
+        toleranceInput.value = overlapLock.toleranceMinutes ?? 0;
+        sync();
+        panel.querySelector('[data-overlap-save]').addEventListener('click', async event => {
+            const button = event.currentTarget;
+            const result = panel.querySelector('[data-overlap-result]');
+            button.disabled = true;
+            result.textContent = 'Đang lưu...';
+            try {
+                const enabled = radios.find(x => x.checked)?.value === 'lock';
+                overlapLock = await DeLongApi.put(`/api/admin/properties/${propertyId}/booking-policy/slot-overlap-lock`, {
+                    enabled,
+                    toleranceMinutes: Number(toleranceInput.value || 0)
+                });
+                if (!enabled) {
+                    publicCalendarLayout = await DeLongApi.put(`/api/admin/properties/${propertyId}/booking-policy/calendar-layout`, {
+                        allRoomsOnMobile: !!publicCalendarLayout.allRoomsOnMobile,
+                        minimumRemainingMinutes: Number(minimumInput.value || 0)
+                    });
+                }
+                result.textContent = 'Đã lưu. Lịch đặt phòng trên web và lịch Tổng quan dùng cài đặt mới ngay khi tải lại.';
+            } catch (error) { result.textContent = error.message || 'Không thể lưu'; }
             finally { button.disabled = false; }
         });
         target.appendChild(panel);
@@ -277,6 +342,8 @@
         .catch(() => { });
     DeLongApi.get(`/api/admin/properties/${propertyId}/booking-policy/calendar-layout`)
         .then(value => { publicCalendarLayout = value; render(); }).catch(() => {});
+    DeLongApi.get(`/api/admin/properties/${propertyId}/booking-policy/slot-overlap-lock`)
+        .then(value => { overlapLock = value; render(); }).catch(() => {});
     DeLongApi.get(`/api/admin/properties/${propertyId}/booking-policy/stay-extension`)
         .then(value => { stayExtension = value; render(); }).catch(() => {});
     new MutationObserver(render).observe(root, { childList: true, subtree: true });

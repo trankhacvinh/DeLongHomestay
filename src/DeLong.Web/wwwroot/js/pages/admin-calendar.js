@@ -954,7 +954,7 @@
             },
             notify(message, type) {
                 if (this.toast.timer) clearTimeout(this.toast.timer);
-                const timer = setTimeout(() => { this.toast.show = false; }, type === 'error' ? 5200 : 3500);
+                const timer = setTimeout(() => { this.toast.show = false; }, type === 'error' || type === 'warning' ? 5200 : 3500);
                 this.toast = { show: true, message, type, timer };
             }
         },

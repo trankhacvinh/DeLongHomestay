@@ -86,3 +86,13 @@
 
 .stay-extension-rooms{display:grid;gap:0;border:1px solid #dce5e3;border-radius:12px;overflow:hidden}.stay-extension-room{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(140px,1fr) minmax(120px,1fr);gap:12px;align-items:center;padding:9px 12px;border-top:1px solid #eef2f1}.stay-extension-room:first-child{border-top:0}.stay-extension-room.is-head{background:#f6faf9;font-size:12px;font-weight:700;color:#5f716e}.stay-extension-room select,.stay-extension-room input{min-height:38px}.stay-extension-settings .booking-policy-settings-actions{align-items:center;gap:12px}
 @media (max-width:640px){.stay-extension-room{grid-template-columns:1fr 1fr}.stay-extension-room strong{grid-column:1/-1}.stay-extension-room.is-head{display:none}}
+
+/* Settings: slot a booking runs into (sell the rest / lock the whole slot). */
+.slot-overlap-option { display: flex; gap: .65rem; align-items: flex-start; border: 1px solid var(--tblr-border-color, #dbe3e0); border-radius: 10px; padding: .75rem .9rem; margin-bottom: .6rem; cursor: pointer; }
+.slot-overlap-option:has(input[type="radio"]:checked) { border-color: var(--tblr-primary, #155a5a); background: rgba(21, 90, 90, .06); }
+.slot-overlap-option > input[type="radio"] { margin-top: .25rem; flex: none; }
+.slot-overlap-option strong { display: block; margin-bottom: .15rem; }
+.slot-overlap-option small { display: block; }
+.slot-overlap-option input[type="number"] { width: 5.5rem; display: inline-block; padding: .15rem .4rem; margin: 0 .25rem; }
+.slot-overlap-option input[type="number"]:disabled { opacity: .55; }
+.slot-overlap-tolerance { display: block; margin-top: .45rem; }
