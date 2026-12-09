@@ -57,3 +57,17 @@
 
 .housekeeping-schedule-shell{position:relative}
 .housekeeping-schedule-loading{position:absolute;right:16px;padding:4px 8px;z-index:1;border-radius:6px;background:var(--surface,#fff);font-size:10px;pointer-events:none}
+
+/* Text tab: one block per shift. Selectors carry .housekeeping-text-mode twice-deep so the Tabler
+   ".admin-tabler .dl-content textarea{min-height:5.5rem}" rule cannot shrink the box. */
+.housekeeping-text-mode .housekeeping-text-section{display:grid;gap:8px;padding:12px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.housekeeping-text-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.housekeeping-text-section-head>div{display:flex;align-items:baseline;gap:8px}
+.housekeeping-text-section-head strong{font-size:15px}
+.housekeeping-text-section-head span{color:var(--muted);font-size:11px}
+.housekeeping-text-section.morning .housekeeping-text-section-head strong{color:#B8873A}
+.housekeeping-text-section.afternoon .housekeeping-text-section-head strong{color:#C97B6B}
+.housekeeping-text-section.evening .housekeeping-text-section-head strong{color:#2F5D6B}
+.housekeeping-text-section-empty{margin:0;color:var(--muted);font-size:12px}
+.admin-tabler .dl-content .housekeeping-text-mode .housekeeping-text-section textarea,.housekeeping-text-mode .housekeeping-text-section textarea{min-height:160px;height:auto;max-height:none;resize:vertical;overflow:auto}
+@media(max-width:520px){.housekeeping-text-section-head{align-items:stretch;flex-direction:column}.housekeeping-text-section-head .btn{align-self:flex-start}.admin-tabler .dl-content .housekeeping-text-mode .housekeeping-text-section textarea,.housekeeping-text-mode .housekeeping-text-section textarea{min-height:140px}}
