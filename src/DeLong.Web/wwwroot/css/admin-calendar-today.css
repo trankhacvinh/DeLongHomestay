@@ -58,18 +58,15 @@
 .cal-td-cell.past{background:repeating-linear-gradient(135deg,#f6f8f7 0 6px,#eff3f2 6px 12px)}
 .cal-td-cell.missing{background:#fafbfb}
 
-/* Booking bars and free parts are buttons, so they work with a keyboard and a screen reader. */
+/* Booking bars use the calendar colour settings (set inline). Bars and free parts are buttons, so they work with a keyboard and a screen reader. */
 .cal-td-bk,.cal-td-free{position:relative;z-index:1;flex:1 1 0;min-height:30px;display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;gap:1px;width:100%;padding:5px 6px;border:0;border-radius:9px;text-align:left;font:inherit;line-height:1.2;cursor:pointer;overflow:hidden}
-.cal-td-bk{background:var(--td-ok);color:#fff}
-.cal-td-bk.in{background:var(--td-in)}
-.cal-td-bk.wait{background:#fff;color:#15585c;border:1.5px dashed #6f9c93}
-.cal-td-bk.done{background:#d9e3e0;color:#58706c}
-.cal-td-bk.lock{background:#e6ebee;color:#4f5f6b;border:1px solid #c7d0d6}
+.cal-td-bk{color:#fff;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
+.cal-td-bk.on-light{color:#1f2a2a}
+.cal-td-bk.is-past{opacity:.55}
 .cal-td-name{font-size:12.5px;font-weight:700;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .cal-td-state{font-size:10px;font-weight:600;opacity:.8}
-.cal-td-bk.in .cal-td-state{color:#9fd0bc;opacity:1}
 .cal-td-when{font-size:11px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.cal-td-debt{position:absolute;right:4px;bottom:4px;padding:1px 5px;border-radius:6px;background:var(--td-red);color:#fff;font-size:10px;font-weight:700;line-height:1.4}
+.cal-td-debt{position:absolute;right:4px;bottom:4px;padding:1px 5px;border-radius:6px;background:#fff;color:var(--td-red);font-size:10px;font-weight:700;line-height:1.4;box-shadow:0 0 0 1px rgba(200,68,63,.35)}
 .cal-td-free{background:var(--td-mint);border:1px dashed var(--td-mint-line);color:#2b6b57}
 .cal-td-free .cal-td-name{font-weight:600;font-size:12px}
 .cal-td-free::after{content:"+";position:absolute;right:7px;bottom:3px;font-size:17px;font-weight:700;color:#5fae92}
@@ -78,18 +75,14 @@
 .cal-td-bk:focus-visible,.cal-td-free:focus-visible{outline:2px solid #15585c;outline-offset:1px}
 .cal-td-viewport.is-compact .cal-td-when,.cal-td-viewport.is-compact .cal-td-state{display:none}
 .cal-td-viewport.is-compact .cal-td-name{font-size:11px}
-.cal-td-viewport.is-compact .cal-td-debt{top:3px;right:3px;bottom:auto;width:9px;height:9px;padding:0;border-radius:50%;font-size:0;box-shadow:0 0 0 1.5px #fff}
+.cal-td-viewport.is-compact .cal-td-debt{top:3px;right:3px;bottom:auto;width:9px;height:9px;padding:0;border-radius:50%;font-size:0;background:var(--td-red);box-shadow:0 0 0 1.5px #fff}
 
 .cal-td-now{position:absolute;bottom:0;width:2px;margin-left:-1px;background:var(--td-now);z-index:0;pointer-events:none}
 .cal-td-now[hidden]{display:none}
 
 .cal-td-legend{display:flex;flex-wrap:wrap;gap:6px 12px;margin:0 2px;font-size:11.5px;color:#4c6461}
 .cal-td-legend span{display:inline-flex;align-items:center;gap:5px}
-.cal-td-legend i{display:inline-block;width:14px;height:10px;border-radius:3px}
-.cal-td-legend i.ok{background:var(--td-ok)}
-.cal-td-legend i.in{background:var(--td-in)}
-.cal-td-legend i.wait{border:1.5px dashed #6f9c93}
-.cal-td-legend i.debt{width:20px;border-radius:5px;background:var(--td-red)}
+.cal-td-legend i{display:inline-block;width:14px;height:10px;border-radius:3px;background:#64748b}
 .cal-td-legend i.free{background:var(--td-mint);border:1px dashed var(--td-mint-line)}
 .cal-td-hint{margin:0 2px;font-size:11.5px;color:#7a8b88}
 

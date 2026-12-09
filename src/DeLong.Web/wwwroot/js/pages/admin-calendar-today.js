@@ -1,8 +1,8 @@
 // "Hôm nay": one day, every room of the branch, for phones.
 // Rooms are rows and time slots (ca) are columns, so a whole branch fits on one screen without sideways
 // scrolling. A strip of dates on top changes the day. A booking that runs through several slots (18:00 → 10:30)
-// is one bar with the guest's name. Only three looks are used: booked, staying now, and a new request; an unpaid
-// balance is a small red tag. Pinch with two fingers (or Ctrl + wheel) to zoom the grid inside its frame only.
+// is one bar with the guest's name. Bars use the same colours as the rest of the calendar (the branch's calendar
+// colour settings), and an unpaid balance also shows the amount. Pinch with two fingers (or Ctrl + wheel) to zoom the grid inside its frame only.
 // A tap on a guest opens a quick card (call, Zalo, open details); a tap on a free part starts a booking.
 // Separate from the "Tổng quan" and "Phòng trống" code on purpose; it only reads the same overview API.
 (function (global) {
@@ -81,14 +81,44 @@
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs)); } catch { }
     }
 
-    // The three looks of a booking, plus locks and finished stays. Unpaid is a separate tag, not a colour.
-    function bookingKind(range) {
-        if (range?.isRoomBlock) return 'lock';
-        const status = Number(range?.status);
-        if (status === 3) return 'in';
-        if (status === 0) return 'wait';
-        if (status === 4) return 'done';
-        return 'ok';
+    // Same colours and priority as the other calendar views (admin-calendar-overview.js bookingVisual),
+    // taken from the branch's calendar colour settings. Kept as a copy so this view stays separate.
+    function bookingVisual(range, colors) {
+        colors = colors || {};
+        if (range?.isRoomBlock) return { key: 'locked', color: '#64748B', label: 'Tạm khóa' };
+        if (Number(range?.balanceAmount || 0) > 0) return { key: 'unpaid', color: colors.unpaidColor || '#C94B4B', label: 'Chưa thanh toán hết' };
+        if (![5, 6].includes(Number(range?.status)) && range?.hasSpecialRequest === true)
+            return { key: 'special', color: colors.specialRequestColor || '#7C5CC4', label: 'Có yêu cầu đặc biệt' };
+        let visual;
+        if (range?.isFlexibleTime === true) visual = { key: 'flexible', color: colors.flexibleTimeColor || '#D6A72C', label: 'Giờ linh động' };
+        else if (range?.isMixedSlot === true) visual = { key: 'mixed', color: colors.mixedSlotColor || '#287D9B', label: 'Booking nhiều khung' };
+        else if (Number(range?.status) === 0) visual = { key: 'requested', color: colors.requestedColor || '#64748B', label: 'Yêu cầu' };
+        else if (Number(range?.status) === 1) visual = { key: 'held', color: colors.heldColor || '#D39B3C', label: 'Giữ phòng' };
+        else if (Number(range?.status) === 3) visual = { key: 'checkedIn', color: colors.checkedInColor || '#176B63', label: 'Đã nhận phòng' };
+        else visual = { key: 'confirmed', color: colors.confirmedColor || '#397967', label: Number(range?.status) === 4 ? 'Hoàn tất' : 'Đã xác nhận' };
+        return range?.displayColor ? { ...visual, color: range.displayColor } : visual;
+    }
+    const LEGEND = [
+        ['confirmed', 'confirmedColor', '#397967', 'Đã xác nhận'],
+        ['checkedIn', 'checkedInColor', '#176B63', 'Đã nhận phòng'],
+        ['unpaid', 'unpaidColor', '#C94B4B', 'Chưa thanh toán hết'],
+        ['flexible', 'flexibleTimeColor', '#D6A72C', 'Giờ linh động'],
+        ['special', 'specialRequestColor', '#7C5CC4', 'Có ghi chú'],
+        ['mixed', 'mixedSlotColor', '#287D9B', 'Nhiều khung'],
+        ['requested', 'requestedColor', '#64748B', 'Yêu cầu mới'],
+        ['held', 'heldColor', '#D39B3C', 'Giữ phòng']
+    ];
+    // Dark or white text from the background's relative luminance (light colours like "Giờ linh động").
+    function readableText(color) {
+        const hex = String(color || '').trim().replace(/^#/, '');
+        const full = hex.length === 3 ? hex.split('').map(c => c + c).join('') : hex.slice(0, 6);
+        if (!/^[0-9a-f]{6}$/i.test(full)) return null;
+        const channel = index => {
+            const value = parseInt(full.slice(index, index + 2), 16) / 255;
+            return value <= 0.03928 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+        };
+        const luminance = 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
+        return luminance > 0.18 ? 'dark' : 'light';
     }
 
     // One day of the overview API turned into rows (rooms) × columns (slot times shared by all rooms).
@@ -233,7 +263,7 @@
             '<p class="cal-td-sum" data-td-sum aria-live="polite"></p>',
             '<div class="cal-td-status" data-td-status role="status">Đang tải lịch hôm nay…</div>',
             '<div class="cal-td-viewport" data-td-viewport tabindex="0" aria-label="Lịch một ngày của tất cả phòng. Chụm hai ngón để phóng to hoặc thu nhỏ khung lịch."><div class="cal-td-stage" data-td-stage></div></div>',
-            '<div class="cal-td-legend"><span><i class="ok"></i>Đã đặt</span><span><i class="in"></i>Đang ở</span><span><i class="wait"></i>Yêu cầu mới</span><span><i class="debt"></i>Còn nợ</span><span><i class="free"></i>Trống, chạm để đặt</span></div>',
+            '<div class="cal-td-legend" data-td-legend></div>',
             '<p class="cal-td-hint">Chụm hai ngón để phóng to, thu nhỏ khung lịch · chạm khách để xem nhanh · chạm ô trống để đặt phòng</p>'
         ].join('');
 
@@ -243,6 +273,7 @@
         const statusBox = $('[data-td-status]');
         const viewport = $('[data-td-viewport]');
         const stage = $('[data-td-stage]');
+        const legend = $('[data-td-legend]');
 
         function setStatus(message, kind) {
             statusBox.textContent = message || '';
@@ -283,9 +314,28 @@
 
         // ---- render --------------------------------------------------------------------------
         function render() {
+            renderLegend();
             renderStrip();
             renderSummary();
             renderGrid();
+        }
+
+        function renderLegend() {
+            const colors = state.data?.properties?.[0]?.colors || {};
+            const items = LEGEND.map(([key, setting, fallback, label]) => {
+                const item = el('span');
+                const swatch = el('i');
+                swatch.style.background = colors[setting] || fallback;
+                item.append(swatch, document.createTextNode(label));
+                return item;
+            });
+            const lock = el('span');
+            const lockSwatch = el('i');
+            lockSwatch.style.background = '#64748B';
+            lock.append(lockSwatch, document.createTextNode('Tạm khóa'));
+            const free = el('span');
+            free.append(el('i', 'free'), document.createTextNode('Trống, chạm để đặt'));
+            legend.replaceChildren(...items, lock, free);
         }
 
         function renderStrip() {
@@ -381,23 +431,24 @@
 
         function bookingButton(row, block, piece, rowIndex, blockIndex, pieceIndex) {
             const range = piece.range;
-            // A stay whose time has passed looks finished even if nobody marked it so yet.
-            const kind = block.past && !range.isRoomBlock ? 'done' : bookingKind(range);
-            const button = el('button', `cal-td-bk ${kind}`);
+            const visual = bookingVisual(range, row.property.colors);
+            const button = el('button', `cal-td-bk booking-${visual.key}`);
+            if (block.past) button.classList.add('is-past');
+            button.style.backgroundColor = visual.color;
+            if (readableText(visual.color) === 'dark') button.classList.add('on-light');
             button.type = 'button';
             Object.assign(button.dataset, { r: rowIndex, b: blockIndex, p: pieceIndex });
             const tz = row.tz;
             const start = range.bookingStartUtc || range.startUtc;
             const end = range.bookingEndUtc || range.endUtc;
-            if (kind === 'in') button.appendChild(el('span', 'cal-td-state', 'Đang ở'));
-            if (kind === 'wait') button.appendChild(el('span', 'cal-td-state', 'Yêu cầu'));
+            if (visual.key === 'checkedIn' || visual.key === 'requested') button.appendChild(el('span', 'cal-td-state', visual.key === 'checkedIn' ? 'Đang ở' : 'Yêu cầu'));
             const name = range.isRoomBlock ? (range.blockReason || 'Tạm khóa') : (range.customerName || 'Khách');
             button.appendChild(el('span', 'cal-td-name', name));
             // The time line only when it says more than the column header does.
             const slotStart = ms(block.slot.startUtc);
             const slotEnd = ms(block.span > 1 ? row.slots[block.column + block.span - 1].endUtc : block.slot.endUtc);
             let when = '';
-            if (bookingKind(range) === 'done') when = 'Đã trả';
+            if (Number(range.status) === 4) when = 'Đã trả';
             else if (block.past) when = '';
             else if (ms(start) !== slotStart || ms(end) !== slotEnd || block.span > 1) {
                 const endDay = dateKeyIn(end, tz);
@@ -648,5 +699,5 @@
         return { activate, deactivate, refresh: () => load('realtime') };
     }
 
-    global.DeLongCalendarToday = { create, buildDay, bookingKind, dayStats };
+    global.DeLongCalendarToday = { create, buildDay, bookingVisual, dayStats };
 })(window);

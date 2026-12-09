@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const source = readFileSync('src/DeLong.Web/wwwroot/js/pages/admin-calendar-today.js', 'utf8');
 const window = {};
 vm.runInNewContext(source, { window, Intl, Date, Math, Number, String, JSON, localStorage: { getItem: () => null, setItem() { } } });
-const { buildDay, bookingKind, dayStats } = window.DeLongCalendarToday;
+const { buildDay, bookingVisual, dayStats } = window.DeLongCalendarToday;
 
 const date = '2026-12-09';
 // Local (UTC+7) slot times: Ca 1 11:00–14:00, Ca 3 18:00–21:00, overnight 21:30–10:30.
@@ -63,13 +63,15 @@ test('Free time already gone is cut at now and passed slots are marked past', ()
     assert.equal(later.rows[0].blocks[0].pieces.length, 0);
 });
 
-test('Only three booking looks plus locks and finished stays', () => {
-    assert.equal(bookingKind({ status: 2 }), 'ok');
-    assert.equal(bookingKind({ status: 1 }), 'ok');
-    assert.equal(bookingKind({ status: 3 }), 'in');
-    assert.equal(bookingKind({ status: 0 }), 'wait');
-    assert.equal(bookingKind({ status: 4 }), 'done');
-    assert.equal(bookingKind({ isRoomBlock: true, status: 2 }), 'lock');
+test('Bars use the calendar colour settings with the same priority as the other views', () => {
+    const colors = { confirmedColor: '#111111', unpaidColor: '#222222', checkedInColor: '#333333' };
+    assert.equal(bookingVisual({ status: 2 }, colors).color, '#111111');
+    assert.equal(bookingVisual({ status: 3 }, colors).color, '#333333');
+    assert.equal(bookingVisual({ status: 3, balanceAmount: 100000 }, colors).color, '#222222');
+    assert.equal(bookingVisual({ status: 0 }, {}).key, 'requested');
+    assert.equal(bookingVisual({ status: 2, isMixedSlot: true }, {}).key, 'mixed');
+    assert.equal(bookingVisual({ isRoomBlock: true, status: 2 }, colors).key, 'locked');
+    assert.equal(bookingVisual({ status: 2, displayColor: '#abcdef' }, colors).color, '#abcdef');
 });
 
 test('Day summary counts rooms with a guest now and slots still wholly free', () => {

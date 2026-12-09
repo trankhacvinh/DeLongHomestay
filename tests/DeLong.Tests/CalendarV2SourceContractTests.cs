@@ -135,7 +135,11 @@ public sealed class CalendarV2SourceContractTests
         Assert.Contains("data-v2-room-search", script, StringComparison.Ordinal);
         Assert.Contains("url.searchParams.set('roomId', room.id)", script, StringComparison.Ordinal);
         Assert.Contains("event.key === 'ArrowLeft'", script, StringComparison.Ordinal);
-        Assert.Contains("matchMedia('(max-width: 760px)').matches ? 'overview' : 'room'", script, StringComparison.Ordinal);
+        // Phones open on "Hôm nay" (one day × every room); wider screens on the single-room view.
+        Assert.Contains("window.matchMedia('(max-width: 760px)')", script, StringComparison.Ordinal);
+        Assert.Contains("return phoneQuery.matches ? 'today' : 'room';", script, StringComparison.Ordinal);
+        Assert.True(page.IndexOf("admin-calendar-today.js", StringComparison.Ordinal) < page.IndexOf("admin-calendar-v2.js\"", StringComparison.Ordinal));
+        Assert.Contains("/api/admin/calendar/overview", ReadRepositoryFile("src/DeLong.Web/wwwroot/js/pages/admin-calendar-today.js"), StringComparison.Ordinal);
         Assert.Contains("/api/admin/calendar/overview", overview, StringComparison.Ordinal);
         Assert.Contains("touch-action", ReadRepositoryFile("src/DeLong.Web/wwwroot/css/admin-calendar-overview.css"), StringComparison.Ordinal);
         Assert.Contains("GetAccessibleAsync", endpoint, StringComparison.Ordinal);
