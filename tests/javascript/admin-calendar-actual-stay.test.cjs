@@ -44,5 +44,6 @@ test('bars, tooltips, carry-over and outside-shift stays use the real stay time'
     const css = readFileSync('src/DeLong.Web/wwwroot/css/admin-calendar-v2.css', 'utf8');
     assert.match(css, /\.calendar-v2-segment\.occupied\.starts-earlier\{/);
     const overview = readFileSync('src/DeLong.Web/wwwroot/js/pages/admin-calendar-overview.js', 'utf8');
-    assert.match(overview, /const stayStart = range\.bookingStartUtc \|\| range\.startUtc;/);
+    assert.match(overview, /stayText\(range\.bookingStartUtc \|\| range\.startUtc, tz\)/);
+    assert.match(overview, /stayText\(range\.bookingEndUtc \|\| range\.endUtc, tz\)/);
 });

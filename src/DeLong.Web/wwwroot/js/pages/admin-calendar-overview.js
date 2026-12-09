@@ -133,9 +133,9 @@
             days: 14,
             scope: typeof prefs.scope === 'string' ? prefs.scope : '',
             scale: clamp(Number(prefs.scale) || 0.8, MIN_SCALE, MAX_SCALE),
-            // What a booking block shows: the time this cell covers (19h–22h, default since 2026-12)
-            // or the guest's name. Hovering a block always shows name, phone, note and the full stay.
-            label: prefs.labelMode === 'name' ? 'name' : 'time',
+            // What a booking block shows: the guest's name (default) or the time this cell covers (19h–22h).
+            // Hovering a block always shows name, phone, note and the full stay.
+            label: prefs.cellLabel === 'time' ? 'time' : 'name',
             data: null,
             model: [],
             active: false,
@@ -172,7 +172,7 @@
         const jumpSelect = $('[data-ov-jump]');
 
         function savePrefs() {
-            writePrefs({ period: state.period, scope: state.scope, labelMode: state.label, scale: Math.round(state.scale * 100) / 100 });
+            writePrefs({ period: state.period, scope: state.scope, cellLabel: state.label, scale: Math.round(state.scale * 100) / 100 });
         }
 
         function resetRange() {
