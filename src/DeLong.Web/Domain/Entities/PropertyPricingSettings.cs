@@ -7,6 +7,8 @@ public sealed class PropertyPricingSettings : EntityBase
     public bool ThreeSlotDiscountEnabled { get; set; } = true;
     public int ThreeSlotCount { get; set; } = 3;
     public decimal ThreeSlotDiscountPercent { get; set; } = 10;
+    // VND taken off the combo total; null = discount by ThreeSlotDiscountPercent instead.
+    public decimal? ThreeSlotDiscountAmount { get; set; }
     public int WeekendDayMask { get; set; } = (1 << (int)DayOfWeek.Saturday) | (1 << (int)DayOfWeek.Sunday);
     public Guid? UpdatedByUserId { get; set; }
 }

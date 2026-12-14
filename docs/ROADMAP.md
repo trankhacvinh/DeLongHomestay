@@ -344,3 +344,8 @@
 - [x] Theme 6 · Điện ảnh: khung phim, hàng ghế che phía trước, lấy nét theo cuộn, rèm nhung, danh đề.
 - [x] Theme 3 · Premium 3D: căn phòng three.js đi vào khi cuộn, nét vẽ, parallax, phòng trượt ngang.
 - [ ] Deploy, chuyển thechillinghomestay.com sang Theme 2, xóa ô CSS toàn website cũ của web đó. Theme 3 · Premium 3D đã làm, chờ UAT trên máy thật (GPU yếu, Safari).
+
+## Combo nhiều ca giảm theo số tiền (14/12/2026)
+
+- [x] Cấu hình combo theo chi nhánh: giảm theo % hoặc trừ cố định số tiền (migration `AddThreeSlotDiscountAmount`, cột null = giữ cách giảm % cũ).
+- [ ] Deploy The Chilling, đặt giảm 80.000đ cho 3 chi nhánh, kiểm tra giá đặt 3 ca trên web khách và lịch admin.

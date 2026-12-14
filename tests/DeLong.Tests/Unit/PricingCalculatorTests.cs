@@ -50,6 +50,36 @@ public sealed class PricingCalculatorTests
     }
 
     [Fact]
+    public void Three_slots_can_take_a_fixed_amount_off_the_total()
+    {
+        var (result, error) = Calculate(Slots(Monday, 3, 270m), Settings(multiSlotDiscountAmount: 80m), [Policy(Monday, surchargePercent: 10m)]);
+
+        Assert.Null(error);
+        Assert.Equal(730m, result!.RoomAmount);
+        Assert.Equal(80m, result.Segments.Sum(x => x.ComboDiscountAmount));
+        Assert.Equal(73m, result.SpecialSurchargeAmount);
+        Assert.All(result.Segments, x => Assert.Equal(0m, x.ComboDiscountPercent));
+        Assert.All(result.Segments, x => Assert.Equal("weekday-combo-3-80d", x.PricingRule));
+    }
+
+    [Fact]
+    public void Fixed_combo_amount_never_makes_the_price_negative()
+    {
+        var (result, error) = Calculate(Slots(Monday, 3, 20m), Settings(multiSlotDiscountAmount: 80m), [Policy(Monday)]);
+
+        Assert.Null(error);
+        Assert.Equal(0m, result!.RoomAmount);
+    }
+
+    [Fact]
+    public void Negative_fixed_combo_amount_is_rejected()
+    {
+        var (_, error) = Calculate(Slots(Monday, 3), Settings(multiSlotDiscountAmount: -1m), [Policy(Monday)]);
+
+        Assert.Equal("pricing_configuration_invalid", error?.Code);
+    }
+
+    [Fact]
     public void Three_slots_receive_the_configured_discount()
     {
         var (result, error) = Calculate(Slots(Monday, 3, 100m), Settings(), [Policy(Monday)]);
@@ -276,9 +306,10 @@ public sealed class PricingCalculatorTests
         bool useWeekdayFullDayOnWeekend = false,
         decimal? weekendFullDayPrice = 910m,
         int multiSlotCount = 3,
-        decimal multiSlotDiscountPercent = 10m) =>
+        decimal multiSlotDiscountPercent = 10m,
+        decimal? multiSlotDiscountAmount = null) =>
         new(activeRatesPerDay, true, weekdayFullDayPrice, useWeekdayFullDayOnWeekend, weekendFullDayPrice,
-            true, multiSlotCount, multiSlotDiscountPercent);
+            true, multiSlotCount, multiSlotDiscountPercent, multiSlotDiscountAmount);
 
     private static PricingDayPolicy Policy(
         DateOnly date,

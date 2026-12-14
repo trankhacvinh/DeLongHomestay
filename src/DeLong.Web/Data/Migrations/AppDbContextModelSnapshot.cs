@@ -4212,6 +4212,11 @@ namespace DeLong.Web.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("three_slot_count");
 
+                    b.Property<decimal?>("ThreeSlotDiscountAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("three_slot_discount_amount");
+
                     b.Property<bool>("ThreeSlotDiscountEnabled")
                         .HasColumnType("boolean")
                         .HasColumnName("three_slot_discount_enabled");

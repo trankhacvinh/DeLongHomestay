@@ -47,7 +47,7 @@ public sealed class PricingSourceContractTests
         var page = File.ReadAllText(Path.Combine(root, "src/DeLong.Web/Pages/Admin/Pricing/Index.cshtml"));
         var script = File.ReadAllText(Path.Combine(root, "src/DeLong.Web/wwwroot/js/pages/admin-pricing.js"));
 
-        Assert.Equal(4, page.Split("<money-input", StringSplitOptions.None).Length - 1);
+        Assert.Equal(5, page.Split("<money-input", StringSplitOptions.None).Length - 1);
         Assert.Contains("app.component('money-input', MoneyInput)", script, StringComparison.Ordinal);
         Assert.Contains("toLocaleString('vi-VN')", script, StringComparison.Ordinal);
         Assert.Contains("this.$emit('update:modelValue', value)", script, StringComparison.Ordinal);
@@ -61,6 +61,7 @@ public sealed class PricingSourceContractTests
         var script = File.ReadAllText(Path.Combine(root, "src/DeLong.Web/wwwroot/js/pages/public-availability-calendar.js"));
         Assert.Contains("Number(day.bookingMode) === 1", script);
         Assert.Contains("threeSlotDiscountPercent", script);
+        Assert.Contains("threeSlotDiscountAmount", script);
         Assert.Contains("effectiveFullDayPrice", script);
     }
 

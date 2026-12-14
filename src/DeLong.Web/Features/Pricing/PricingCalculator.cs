@@ -11,7 +11,7 @@ public static class PricingCalculator
     {
         if (selected.Count == 0)
             return (null, new("pricing_selection_empty", "Vui lòng chọn ít nhất một khung giờ."));
-        if (settings.ActiveRatesPerDay <= 0 || settings.MultiSlotCount is < 2 or > 20 || settings.MultiSlotDiscountPercent is < 0 or > 100)
+        if (settings.ActiveRatesPerDay <= 0 || settings.MultiSlotCount is < 2 or > 20 || settings.MultiSlotDiscountPercent is < 0 or > 100 || settings.MultiSlotDiscountAmount is < 0)
             return (null, new("pricing_configuration_invalid", "Cấu hình giá hoặc combo không hợp lệ."));
 
         var output = new List<PricingSelectionResult>(selected.Count);
@@ -49,11 +49,20 @@ public static class PricingCalculator
             }
             else if (settings.MultiSlotDiscountEnabled && policy.AllowThreeSlotCombo && day.Count == settings.MultiSlotCount)
             {
-                comboPercent = settings.MultiSlotDiscountPercent;
-                var factor = (100m - comboPercent) / 100m;
-                var comboTotal = decimal.Round(listPrices.Sum() * factor, 0, MidpointRounding.AwayFromZero);
-                Allocate(applied, listPrices, comboTotal);
-                pricingRule = $"{pricingRule}-combo-{settings.MultiSlotCount}-{comboPercent:0.##}";
+                if (settings.MultiSlotDiscountAmount is { } amount)
+                {
+                    var comboTotal = Math.Max(0, listPrices.Sum() - amount);
+                    Allocate(applied, listPrices, comboTotal);
+                    pricingRule = $"{pricingRule}-combo-{settings.MultiSlotCount}-{amount:0}d";
+                }
+                else
+                {
+                    comboPercent = settings.MultiSlotDiscountPercent;
+                    var factor = (100m - comboPercent) / 100m;
+                    var comboTotal = decimal.Round(listPrices.Sum() * factor, 0, MidpointRounding.AwayFromZero);
+                    Allocate(applied, listPrices, comboTotal);
+                    pricingRule = $"{pricingRule}-combo-{settings.MultiSlotCount}-{comboPercent:0.##}";
+                }
             }
 
             var surcharges = new decimal[applied.Length];

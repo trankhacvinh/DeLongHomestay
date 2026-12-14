@@ -17,7 +17,7 @@ UpdateRoom: {allRooms:true HOẶC roomReferences:["mã/tên/id"],changes:{capaci
 CreateRoomRate: {allRooms:true HOẶC roomReferences:["mã/tên/id"],changes:{name,startTime,endTime,type,price,useWeekdayPriceOnWeekend?,weekendPrice?,sortOrder?}}.
 UpdateVoucher: {reference:"mã/id",changes:{discountPercent?,appliesTo?,startsAtUtc?,endsAtUtc?,totalUsageLimit?,perCustomerUsageLimit?,status:"Draft|Active|Paused"}}. Dùng cho gia hạn, đổi mức giảm, giới hạn, kích hoạt/tạm dừng. Không sửa lịch sử sử dụng, không xóa.
 UpdateSpecialPricingDay: {reference:"tên/id",changes:{startDate?,endDate?,category?,basePriceProfile?,surchargePercent?,bookingMode?,allowThreeSlotCombo?,isActive?}}. Bật/tắt ngày lễ, phụ thu, chỉ combo cả ngày.
-UpdatePricingSettings: {changes:{threeSlotDiscountEnabled?,threeSlotCount?,threeSlotDiscountPercent?,weekendDayMask?}}.
+UpdatePricingSettings: {changes:{threeSlotDiscountEnabled?,threeSlotCount?,threeSlotDiscountPercent?,threeSlotDiscountAmount? (VND trừ vào tổng combo; null = giảm theo %),weekendDayMask?}}.
 UpdateRoomContent: {roomReferences:["mã/tên/id"],changes:{slug?,shortDescription?,descriptionHtml?,guestGuideHtml?,isPublished?}}. Dùng để cập nhật mô tả và hướng dẫn check-in; nội dung HTML phải đầy đủ, rõ ràng và dựa trên yêu cầu/tệp Admin cung cấp. Không chèn script hoặc dữ liệu bí mật.
 UpdateSiteSettings: {changes:{siteName?,tagline?,address?,phone?,email?,facebookUrl?,zaloUrl?,googleMapsUrl?,coverImageUrl?,logoUrl?,faviconUrl?,ogImageUrl?,metaTitle?,metaDescription?,canonicalBaseUrl?,ogTitle?,ogDescription?,robotsIndex?}}. Dùng để cập nhật thông tin website và SEO. Không được sửa custom CSS/JS, mã xác minh, tài khoản email hoặc cấu hình thanh toán.
 Khóa phòng (chỉ tạo đề xuất, không thay đổi đơn cũ):

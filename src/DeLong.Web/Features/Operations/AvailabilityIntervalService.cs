@@ -123,7 +123,8 @@ public sealed record PublicRoomAvailabilityDto(
     IReadOnlyList<PublicAvailabilityDayDto> Calendar,
     bool IsBookingLocked = false,
     DateTime? BookingScheduleUpdatedAtUtc = null,
-    decimal? StayExtensionPricePerHalfHour = null);
+    decimal? StayExtensionPricePerHalfHour = null,
+    decimal? ThreeSlotDiscountAmount = null);
 
 public sealed record AvailabilityOccupancyInput(
     Guid BookingId,
@@ -442,7 +443,8 @@ public sealed class AvailabilityIntervalService(
                         ? room.WeekendFullDayPrice
                         : room.FullDayPrice
                     : null)).ToList(), room.IsBookingLocked, room.BookingScheduleUpdatedAtUtc,
-            stayExtensionPrice is not null && (stayExtension.EarlyCheckInEnabled || stayExtension.LateCheckOutEnabled) ? stayExtensionPrice : null);
+            stayExtensionPrice is not null && (stayExtension.EarlyCheckInEnabled || stayExtension.LateCheckOutEnabled) ? stayExtensionPrice : null,
+            pricingSettings.ThreeSlotDiscountAmount);
     }
 
     private async Task<IReadOnlyList<AvailabilityDay>> BuildAsync(

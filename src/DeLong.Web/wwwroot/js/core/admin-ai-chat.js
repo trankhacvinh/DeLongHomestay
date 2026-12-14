@@ -160,7 +160,7 @@
         fullDayPrice:'Giá cả ngày', weekendFullDayPrice:'Giá cả ngày cuối tuần', fullDayPricingEnabled:'Bật giá cả ngày',
         useWeekdayFullDayPriceOnWeekend:'Cả ngày cuối tuần dùng giá ngày thường', sortOrder:'Thứ tự',
         threeSlotDiscountEnabled:'Bật giảm giá nhiều khung', threeSlotCount:'Số khung áp dụng',
-        threeSlotDiscountPercent:'Mức giảm combo (%)', weekendDayMask:'Ngày cuối tuần (mã cấu hình)',
+        threeSlotDiscountPercent:'Mức giảm combo (%)', threeSlotDiscountAmount:'Mức giảm combo (đ)', weekendDayMask:'Ngày cuối tuần (mã cấu hình)',
         isActive:'Đang hoạt động', allowThreeSlotCombo:'Cho phép combo nhiều khung', basePriceProfile:'Bảng giá cơ sở',
         startDate:'Từ ngày', endDate:'Đến ngày', category:'Loại ngày', rates:'Khung giá',
         siteName:'Tên website', tagline:'Thông điệp', address:'Địa chỉ', phone:'Điện thoại', email:'Email công khai',
