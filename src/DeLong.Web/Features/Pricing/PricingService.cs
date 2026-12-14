@@ -34,10 +34,38 @@ public sealed class PricingService(AppDbContext db, AuditService auditService)
         var fullDayRateIds = settings.FullDayDaytimeOnly
             ? await DaytimeRateIdsAsync(propertyId, selected[0].RateId, cancellationToken)
             : null;
+        if (settings.SlotPackagePricing && fullDayPricingEnabled && selected.Count >= 3)
+        {
+            // List prices (and the usual validation) first, then price the whole booking as one package.
+            var (listed, listError) = PricingCalculator.Calculate(selected, new PricingCalculationSettings(
+                activeRatesPerDay, false, null, true, null, false, settings.ThreeSlotCount,
+                settings.ThreeSlotDiscountPercent), policies);
+            if (listError is not null) return (null, listError);
+            var daytime = await DaytimeBaseRateAsync(propertyId, selected[0].RateId, cancellationToken);
+            if (daytime is not null)
+            {
+                var packaged = SlotPackagePricingRules.Apply(listed!, settings, weekdayFullDayPrice,
+                    useWeekdayFullDayPriceOnWeekend, weekendFullDayPrice, daytime);
+                if (packaged is not null) return (packaged, null);
+            }
+        }
         return PricingCalculator.Calculate(selected, new PricingCalculationSettings(
             activeRatesPerDay, fullDayPricingEnabled, weekdayFullDayPrice, useWeekdayFullDayPriceOnWeekend,
             weekendFullDayPrice, settings.ThreeSlotDiscountEnabled, settings.ThreeSlotCount,
             settings.ThreeSlotDiscountPercent, settings.ThreeSlotDiscountAmount, fullDayRateIds), policies);
+    }
+
+    // The first active daytime slot of the room that owns rateId: its price is what each slot after the 4th costs.
+    private async Task<PricingSelectionInput?> DaytimeBaseRateAsync(Guid propertyId, Guid rateId, CancellationToken cancellationToken)
+    {
+        var roomId = await db.RoomRates.AsNoTracking().Where(x => x.Id == rateId && x.Room.PropertyId == propertyId)
+            .Select(x => (Guid?)x.RoomId).SingleOrDefaultAsync(cancellationToken);
+        if (roomId is null) return null;
+        return await db.RoomRates.AsNoTracking()
+            .Where(x => x.RoomId == roomId && x.IsActive && x.Type == RoomRateType.TimeSlot && !x.IsOvernight)
+            .OrderBy(x => x.SortOrder).ThenBy(x => x.StartTime)
+            .Select(x => new PricingSelectionInput(default, 0, x.Id, x.Name, x.Price, x.UseWeekdayPriceOnWeekend, x.WeekendPrice))
+            .FirstOrDefaultAsync(cancellationToken);
     }
 
     // The active daytime slots (not overnight, not nightly) of the room that owns rateId.
@@ -88,12 +116,13 @@ public sealed class PricingService(AppDbContext db, AuditService auditService)
             settings = new PropertyPricingSettings { PropertyId = propertyId };
             db.PropertyPricingSettings.Add(settings);
         }
-        var before = new { settings.ThreeSlotDiscountEnabled, settings.ThreeSlotCount, settings.ThreeSlotDiscountPercent, settings.ThreeSlotDiscountAmount, settings.FullDayDaytimeOnly, settings.WeekendDayMask };
+        var before = new { settings.ThreeSlotDiscountEnabled, settings.ThreeSlotCount, settings.ThreeSlotDiscountPercent, settings.ThreeSlotDiscountAmount, settings.FullDayDaytimeOnly, settings.SlotPackagePricing, settings.WeekendDayMask };
         settings.ThreeSlotDiscountEnabled = request.ThreeSlotDiscountEnabled;
         settings.ThreeSlotCount = request.ThreeSlotCount;
         settings.ThreeSlotDiscountPercent = request.ThreeSlotDiscountPercent;
         settings.ThreeSlotDiscountAmount = request.ThreeSlotDiscountAmount;
         settings.FullDayDaytimeOnly = request.FullDayDaytimeOnly;
+        settings.SlotPackagePricing = request.SlotPackagePricing;
         settings.WeekendDayMask = request.WeekendDayMask;
         settings.UpdatedByUserId = actorUserId;
         auditService.Add(propertyId, "PropertyPricingSettings", settings.Id, "Updated", actorUserId, before, request);

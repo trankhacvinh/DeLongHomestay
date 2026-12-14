@@ -60,7 +60,8 @@ public sealed record SavePricingSettingsRequest(
     decimal ThreeSlotDiscountPercent,
     int WeekendDayMask,
     decimal? ThreeSlotDiscountAmount = null,
-    bool FullDayDaytimeOnly = false);
+    bool FullDayDaytimeOnly = false,
+    bool SlotPackagePricing = false);
 
 public sealed record SaveRoomPricingRequest(IReadOnlyList<SaveRoomPricingRoomRequest> Rooms);
 public sealed record SaveRoomPricingRoomRequest(

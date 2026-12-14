@@ -350,3 +350,4 @@
 - [x] Cấu hình combo theo chi nhánh: giảm theo % hoặc trừ cố định số tiền (migration `AddThreeSlotDiscountAmount`, cột null = giữ cách giảm % cũ).
 - [ ] Deploy The Chilling, đặt giảm 80.000đ cho 3 chi nhánh, kiểm tra giá đặt 3 ca trên web khách và lịch admin.
 - [x] Tùy chọn chi nhánh "Giá cả ngày = đủ các ca ban ngày" (migration `AddFullDayDaytimeOnly`, mặc định tắt nên DeLong không đổi).
+- [x] Tùy chọn chi nhánh "Tính giá theo số khung" (migration `AddSlotPackagePricing`, mặc định tắt nên DeLong không đổi).

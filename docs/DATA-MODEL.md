@@ -4,6 +4,7 @@
 
 - `RoomRate.Price` là giá ngày thường; `WeekendPrice` là giá cuối tuần khi không dùng chung giá.
 - `Room.FullDayPrice` và `WeekendFullDayPrice` là giá combo cả ngày theo phòng. Mặc định áp dụng khi chọn đủ mọi khung trong ngày (kể cả qua đêm); nếu `PropertyPricingSettings.FullDayDaytimeOnly` bật thì áp dụng khi chọn đủ các ca ban ngày, khung qua đêm đặt kèm tính giá riêng.
+- `PropertyPricingSettings.SlotPackagePricing` (mặc định tắt): tính giá theo số khung của booking. 3 khung = Giá cả ngày trừ mức giảm combo (số tiền hoặc %), 4 khung = Giá cả ngày, từ khung thứ 5 cộng giá 1 ca ban ngày mỗi khung (kể cả qua đêm); 1–2 khung giá từng khung. Logic ở `SlotPackagePricingRules`, client ước tính giống trong `public-availability-calendar.js`.
 - `PropertyPricingSettings` lưu số ca/mức giảm combo và bit-mask ngày cuối tuần theo cơ sở. `ThreeSlotDiscountAmount` (VND, null = giảm theo %) cho phép giảm cố định một số tiền vào tổng giá combo; giá combo không âm, phụ thu ngày đặc biệt tính sau khi giảm.
 - `SpecialPricingDay` lưu khoảng ngày, bảng giá nền, phụ thu, quyền combo 3 ca và chế độ chỉ cả ngày.
 - `Booking.SpecialSurchargeAmount` tách phụ thu lễ khỏi tiền phòng để voucher không giảm phụ thu.
