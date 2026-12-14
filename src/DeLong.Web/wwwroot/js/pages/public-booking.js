@@ -214,7 +214,9 @@
             await this.$nextTick();
             if (window.matchMedia('(max-width: 820px)').matches && this.deepLinkedRoom) {
                 const target = document.getElementById(this.deepLinkedRate && this.selectedRate ? 'booking-contact-step' : 'booking-rate-step');
-                target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                // window.scrollTo, not scrollIntoView: inside the calendar's prewarmed booking iframe, iOS Safari
+                // also scrolls the parent page, so the calendar jumped down right after the guest tapped a slot.
+                if (target) window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY, behavior: 'smooth' });
             }
         },
         beforeUnmount() {
