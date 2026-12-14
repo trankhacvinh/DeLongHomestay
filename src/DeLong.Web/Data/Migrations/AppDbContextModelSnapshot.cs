@@ -4214,6 +4214,12 @@ namespace DeLong.Web.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("property_id");
 
+                    b.Property<bool>("SlotPackagePricing")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("slot_package_pricing");
+
                     b.Property<int>("ThreeSlotCount")
                         .HasColumnType("integer")
                         .HasColumnName("three_slot_count");
