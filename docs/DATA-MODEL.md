@@ -4,7 +4,7 @@
 
 - `RoomRate.Price` là giá ngày thường; `WeekendPrice` là giá cuối tuần khi không dùng chung giá.
 - `Room.FullDayPrice` và `WeekendFullDayPrice` là giá combo cả ngày theo phòng.
-- `PropertyPricingSettings` lưu số ca/mức giảm combo và bit-mask ngày cuối tuần theo cơ sở.
+- `PropertyPricingSettings` lưu số ca/mức giảm combo và bit-mask ngày cuối tuần theo cơ sở. `ThreeSlotDiscountAmount` (VND, null = giảm theo %) cho phép giảm cố định một số tiền vào tổng giá combo; giá combo không âm, phụ thu ngày đặc biệt tính sau khi giảm.
 - `SpecialPricingDay` lưu khoảng ngày, bảng giá nền, phụ thu, quyền combo 3 ca và chế độ chỉ cả ngày.
 - `Booking.SpecialSurchargeAmount` tách phụ thu lễ khỏi tiền phòng để voucher không giảm phụ thu.
 - `BookingRateSegment` lưu snapshot profile ngày, combo, phụ thu và ngày đặc biệt để giá lịch sử không đổi.

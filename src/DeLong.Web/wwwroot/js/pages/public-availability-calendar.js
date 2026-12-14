@@ -330,7 +330,11 @@
                 const count = Number(room?.threeSlotCount || 3);
                 const discount = Number(room?.threeSlotDiscountPercent || 0);
                 if (room?.threeSlotDiscountEnabled === false || group.length !== count || group[0].day?.allowThreeSlotCombo === false) return;
-                group.forEach(x => { x.amount = x.base * (100 - discount) / 100 + x.base * x.surchargePercent / 100; x.rule = `combo-${count}`; });
+                // Same as the server: a fixed amount comes off the combo total, otherwise a percentage; surcharge applies after.
+                const list = group.reduce((sum, x) => sum + x.base, 0);
+                const fixed = room?.threeSlotDiscountAmount;
+                const factor = fixed == null ? (100 - discount) / 100 : (list > 0 ? Math.max(0, list - Number(fixed)) / list : 0);
+                group.forEach(x => { x.amount = x.base * factor * (1 + x.surchargePercent / 100); x.rule = `combo-${count}`; });
             });
             return Math.round(selected.reduce((sum, x) => sum + x.amount, 0)) + Number(chosenExtension()?.fee || 0);
         }
@@ -751,6 +755,7 @@
                     room.threeSlotDiscountEnabled = data.threeSlotDiscountEnabled === true;
                     room.threeSlotCount = data.threeSlotCount;
                     room.threeSlotDiscountPercent = data.threeSlotDiscountPercent;
+                    room.threeSlotDiscountAmount = data.threeSlotDiscountAmount ?? null;
                     room.stayExtensionPrice = data.stayExtensionPricePerHalfHour ?? null;
                     state.timeZone = data.timeZoneId || state.timeZone;
                     const calendar = Array.isArray(data.calendar) ? data.calendar : [];

@@ -86,9 +86,9 @@ public sealed partial class AdminAiService
             {
                 var settings = await pricingService.GetSettingsAsync(propertyId, ct);
                 var before = JsonSerializer.SerializeToElement(new SavePricingSettingsRequest(settings.ThreeSlotDiscountEnabled,
-                    settings.ThreeSlotCount, settings.ThreeSlotDiscountPercent, settings.WeekendDayMask), Json);
+                    settings.ThreeSlotCount, settings.ThreeSlotDiscountPercent, settings.WeekendDayMask, settings.ThreeSlotDiscountAmount), Json);
                 changes.Add(BuildChange("Pricing", propertyId, Guid.Empty, "Quy tắc giá của cơ sở", before, input.Changes,
-                    ["threeSlotDiscountEnabled", "threeSlotCount", "threeSlotDiscountPercent", "weekendDayMask"]));
+                    ["threeSlotDiscountEnabled", "threeSlotCount", "threeSlotDiscountPercent", "threeSlotDiscountAmount", "weekendDayMask"]));
             }
             else if (operation.Type == AiProposalType.UpdateVoucher)
             {
@@ -238,7 +238,7 @@ public sealed partial class AdminAiService
         else if (change.Kind == "Pricing")
         {
             var p = change.After.Deserialize<SavePricingSettingsRequest>(Json)!;
-            if (p.ThreeSlotCount is < 2 or > 20 || p.ThreeSlotDiscountPercent is < 0 or > 100 || p.WeekendDayMask is < 1 or > 127)
+            if (p.ThreeSlotCount is < 2 or > 20 || p.ThreeSlotDiscountPercent is < 0 or > 100 || p.WeekendDayMask is < 1 or > 127 || p.ThreeSlotDiscountAmount is < 0)
                 throw new InvalidOperationException("Quy tắc giá không hợp lệ.");
         }
         else if (change.Kind == "SpecialDay")
@@ -308,7 +308,7 @@ public sealed partial class AdminAiService
             else if (change.Kind == "Pricing")
             {
                 var p = await pricingService.GetSettingsAsync(proposal.PropertyId, ct);
-                current = JsonSerializer.SerializeToElement(new SavePricingSettingsRequest(p.ThreeSlotDiscountEnabled, p.ThreeSlotCount, p.ThreeSlotDiscountPercent, p.WeekendDayMask), Json);
+                current = JsonSerializer.SerializeToElement(new SavePricingSettingsRequest(p.ThreeSlotDiscountEnabled, p.ThreeSlotCount, p.ThreeSlotDiscountPercent, p.WeekendDayMask, p.ThreeSlotDiscountAmount), Json);
             }
             else return "Thao tác không được phép.";
             if (!JsonElement.DeepEquals(current, change.Before))

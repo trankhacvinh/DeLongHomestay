@@ -50,13 +50,15 @@ public sealed record PricingCalculationSettings(
     decimal? WeekendFullDayPrice,
     bool MultiSlotDiscountEnabled,
     int MultiSlotCount,
-    decimal MultiSlotDiscountPercent);
+    decimal MultiSlotDiscountPercent,
+    decimal? MultiSlotDiscountAmount = null);
 
 public sealed record SavePricingSettingsRequest(
     bool ThreeSlotDiscountEnabled,
     int ThreeSlotCount,
     decimal ThreeSlotDiscountPercent,
-    int WeekendDayMask);
+    int WeekendDayMask,
+    decimal? ThreeSlotDiscountAmount = null);
 
 public sealed record SaveRoomPricingRequest(IReadOnlyList<SaveRoomPricingRoomRequest> Rooms);
 public sealed record SaveRoomPricingRoomRequest(

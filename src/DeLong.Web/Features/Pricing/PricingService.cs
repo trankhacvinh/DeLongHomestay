@@ -34,7 +34,7 @@ public sealed class PricingService(AppDbContext db, AuditService auditService)
         return PricingCalculator.Calculate(selected, new PricingCalculationSettings(
             activeRatesPerDay, fullDayPricingEnabled, weekdayFullDayPrice, useWeekdayFullDayPriceOnWeekend,
             weekendFullDayPrice, settings.ThreeSlotDiscountEnabled, settings.ThreeSlotCount,
-            settings.ThreeSlotDiscountPercent), policies);
+            settings.ThreeSlotDiscountPercent, settings.ThreeSlotDiscountAmount), policies);
     }
 
     public async Task<IReadOnlyDictionary<DateOnly, PricingDayPolicy>> ResolvePoliciesAsync(
@@ -64,7 +64,8 @@ public sealed class PricingService(AppDbContext db, AuditService auditService)
     public async Task<(PropertyPricingSettings? Settings, PricingOperationError? Error)> SaveSettingsAsync(
         Guid propertyId, SavePricingSettingsRequest request, Guid? actorUserId, CancellationToken cancellationToken = default)
     {
-        if (request.ThreeSlotCount is < 2 or > 20 || request.ThreeSlotDiscountPercent is < 0 or > 100 || request.WeekendDayMask is < 1 or > 127)
+        if (request.ThreeSlotCount is < 2 or > 20 || request.ThreeSlotDiscountPercent is < 0 or > 100 || request.WeekendDayMask is < 1 or > 127 ||
+            request.ThreeSlotDiscountAmount is < 0 or > 1_000_000_000)
             return (null, new("validation", "Cấu hình combo hoặc ngày cuối tuần không hợp lệ."));
         var settings = await db.PropertyPricingSettings.SingleOrDefaultAsync(x => x.PropertyId == propertyId, cancellationToken);
         if (settings is null)
@@ -72,10 +73,11 @@ public sealed class PricingService(AppDbContext db, AuditService auditService)
             settings = new PropertyPricingSettings { PropertyId = propertyId };
             db.PropertyPricingSettings.Add(settings);
         }
-        var before = new { settings.ThreeSlotDiscountEnabled, settings.ThreeSlotCount, settings.ThreeSlotDiscountPercent, settings.WeekendDayMask };
+        var before = new { settings.ThreeSlotDiscountEnabled, settings.ThreeSlotCount, settings.ThreeSlotDiscountPercent, settings.ThreeSlotDiscountAmount, settings.WeekendDayMask };
         settings.ThreeSlotDiscountEnabled = request.ThreeSlotDiscountEnabled;
         settings.ThreeSlotCount = request.ThreeSlotCount;
         settings.ThreeSlotDiscountPercent = request.ThreeSlotDiscountPercent;
+        settings.ThreeSlotDiscountAmount = request.ThreeSlotDiscountAmount;
         settings.WeekendDayMask = request.WeekendDayMask;
         settings.UpdatedByUserId = actorUserId;
         auditService.Add(propertyId, "PropertyPricingSettings", settings.Id, "Updated", actorUserId, before, request);
