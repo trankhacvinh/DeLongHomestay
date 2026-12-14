@@ -31,10 +31,25 @@ public sealed class PricingService(AppDbContext db, AuditService auditService)
             .ToListAsync(cancellationToken);
 
         var policies = dates.ToDictionary(x => x, x => PricingPolicyRules.Resolve(x, settings.WeekendDayMask, rules));
+        var fullDayRateIds = settings.FullDayDaytimeOnly
+            ? await DaytimeRateIdsAsync(propertyId, selected[0].RateId, cancellationToken)
+            : null;
         return PricingCalculator.Calculate(selected, new PricingCalculationSettings(
             activeRatesPerDay, fullDayPricingEnabled, weekdayFullDayPrice, useWeekdayFullDayPriceOnWeekend,
             weekendFullDayPrice, settings.ThreeSlotDiscountEnabled, settings.ThreeSlotCount,
-            settings.ThreeSlotDiscountPercent, settings.ThreeSlotDiscountAmount), policies);
+            settings.ThreeSlotDiscountPercent, settings.ThreeSlotDiscountAmount, fullDayRateIds), policies);
+    }
+
+    // The active daytime slots (not overnight, not nightly) of the room that owns rateId.
+    public async Task<IReadOnlySet<Guid>> DaytimeRateIdsAsync(Guid propertyId, Guid rateId, CancellationToken cancellationToken = default)
+    {
+        var roomId = await db.RoomRates.AsNoTracking().Where(x => x.Id == rateId && x.Room.PropertyId == propertyId)
+            .Select(x => (Guid?)x.RoomId).SingleOrDefaultAsync(cancellationToken);
+        if (roomId is null) return new HashSet<Guid>();
+        var ids = await db.RoomRates.AsNoTracking()
+            .Where(x => x.RoomId == roomId && x.IsActive && x.Type == RoomRateType.TimeSlot && !x.IsOvernight)
+            .Select(x => x.Id).ToListAsync(cancellationToken);
+        return ids.ToHashSet();
     }
 
     public async Task<IReadOnlyDictionary<DateOnly, PricingDayPolicy>> ResolvePoliciesAsync(
@@ -73,11 +88,12 @@ public sealed class PricingService(AppDbContext db, AuditService auditService)
             settings = new PropertyPricingSettings { PropertyId = propertyId };
             db.PropertyPricingSettings.Add(settings);
         }
-        var before = new { settings.ThreeSlotDiscountEnabled, settings.ThreeSlotCount, settings.ThreeSlotDiscountPercent, settings.ThreeSlotDiscountAmount, settings.WeekendDayMask };
+        var before = new { settings.ThreeSlotDiscountEnabled, settings.ThreeSlotCount, settings.ThreeSlotDiscountPercent, settings.ThreeSlotDiscountAmount, settings.FullDayDaytimeOnly, settings.WeekendDayMask };
         settings.ThreeSlotDiscountEnabled = request.ThreeSlotDiscountEnabled;
         settings.ThreeSlotCount = request.ThreeSlotCount;
         settings.ThreeSlotDiscountPercent = request.ThreeSlotDiscountPercent;
         settings.ThreeSlotDiscountAmount = request.ThreeSlotDiscountAmount;
+        settings.FullDayDaytimeOnly = request.FullDayDaytimeOnly;
         settings.WeekendDayMask = request.WeekendDayMask;
         settings.UpdatedByUserId = actorUserId;
         auditService.Add(propertyId, "PropertyPricingSettings", settings.Id, "Updated", actorUserId, before, request);

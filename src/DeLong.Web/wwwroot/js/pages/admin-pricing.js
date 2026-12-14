@@ -31,7 +31,7 @@
     };
 
     const app = Vue.createApp({
-        data() { return { propertyId: initial.propertyId, canManage: initial.canManage === true, rooms: clone(initial.rooms || []), tab: 'rates', saving: false, settings: { threeSlotDiscountEnabled: true, threeSlotCount: 3, threeSlotDiscountPercent: 10, threeSlotDiscountAmount: null, weekendDayMask: 65 }, specialDays: [], weekDays: [{value:1,label:'Thứ 2'},{value:2,label:'Thứ 3'},{value:3,label:'Thứ 4'},{value:4,label:'Thứ 5'},{value:5,label:'Thứ 6'},{value:6,label:'Thứ 7'},{value:0,label:'Chủ nhật'}], editor: {open:false,id:null,error:'',form:{}}, toast:{show:false,type:'success',message:'',timer:null} }; },
+        data() { return { propertyId: initial.propertyId, canManage: initial.canManage === true, rooms: clone(initial.rooms || []), tab: 'rates', saving: false, settings: { threeSlotDiscountEnabled: true, threeSlotCount: 3, threeSlotDiscountPercent: 10, threeSlotDiscountAmount: null, fullDayDaytimeOnly: false, weekendDayMask: 65 }, specialDays: [], weekDays: [{value:1,label:'Thứ 2'},{value:2,label:'Thứ 3'},{value:3,label:'Thứ 4'},{value:4,label:'Thứ 5'},{value:5,label:'Thứ 6'},{value:6,label:'Thứ 7'},{value:0,label:'Chủ nhật'}], editor: {open:false,id:null,error:'',form:{}}, toast:{show:false,type:'success',message:'',timer:null} }; },
         computed: {
             // threeSlotDiscountAmount null = giảm theo %, a number = giảm cố định số tiền đó.
             discountMode: {

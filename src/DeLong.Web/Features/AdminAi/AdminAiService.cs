@@ -405,8 +405,8 @@ public sealed partial class AdminAiService(
                 return dayError?.Message;
             case AiProposalType.UpdatePricingSettings:
                 var p = JsonSerializer.Deserialize<UpdatePricingProposal>(proposal.PayloadJson, Json)!;
-                var currentAmount = (await pricingService.GetSettingsAsync(proposal.PropertyId, ct)).ThreeSlotDiscountAmount;
-                var (_, pricingError) = await pricingService.SaveSettingsAsync(proposal.PropertyId, new(p.ThreeSlotDiscountEnabled, p.ThreeSlotCount, p.ThreeSlotDiscountPercent, p.WeekendDayMask, currentAmount), userId, ct);
+                var current = await pricingService.GetSettingsAsync(proposal.PropertyId, ct);
+                var (_, pricingError) = await pricingService.SaveSettingsAsync(proposal.PropertyId, new(p.ThreeSlotDiscountEnabled, p.ThreeSlotCount, p.ThreeSlotDiscountPercent, p.WeekendDayMask, current.ThreeSlotDiscountAmount, current.FullDayDaytimeOnly), userId, ct);
                 return pricingError?.Message;
             case AiProposalType.UpdateRoomRate:
                 var update = JsonSerializer.Deserialize<UpdateRoomRateProposal>(proposal.PayloadJson, Json)!;

@@ -312,12 +312,14 @@
                 const base = surchargePercent > 0 ? displayed / (1 + surchargePercent / 100) : displayed;
                 return { ...x, day, base, surchargePercent, amount: displayed, rule: 'standard' };
             });
-            const slotsPerDay = visibleSlots(roomDays[0]).length;
+            // Branch option: "cả ngày" = every daytime slot (rateType 0); an overnight slot with them keeps its price.
+            const inFullDay = slot => !room?.fullDayDaytimeOnly || Number(slot.rateType) === 0;
+            const slotsPerDay = visibleSlots(roomDays[0]).filter(inFullDay).length;
             if (room?.fullDayPricingEnabled && slotsPerDay > 0) {
                 const dates = [...new Set(selected.map(x => x.date))];
                 dates.forEach(date => {
-                    const group = selected.filter(x => x.date === date);
-                    if (group.length !== slotsPerDay) return;
+                    const group = selected.filter(x => x.date === date && inFullDay(x.slot));
+                    if (group.length !== slotsPerDay || (!room?.fullDayDaytimeOnly && selected.filter(x => x.date === date).length !== slotsPerDay)) return;
                     const fullDayBase = Number(group[0].day?.effectiveFullDayPrice || 0);
                     if (fullDayBase <= 0) return;
                     const total = fullDayBase * (1 + Number(group[0].surchargePercent || 0) / 100);
@@ -756,6 +758,7 @@
                     room.threeSlotCount = data.threeSlotCount;
                     room.threeSlotDiscountPercent = data.threeSlotDiscountPercent;
                     room.threeSlotDiscountAmount = data.threeSlotDiscountAmount ?? null;
+                    room.fullDayDaytimeOnly = data.fullDayDaytimeOnly === true;
                     room.stayExtensionPrice = data.stayExtensionPricePerHalfHour ?? null;
                     state.timeZone = data.timeZoneId || state.timeZone;
                     const calendar = Array.isArray(data.calendar) ? data.calendar : [];

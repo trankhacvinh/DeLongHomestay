@@ -443,6 +443,7 @@ public sealed class AppDbContext
             entity.HasIndex(x => x.PropertyId).IsUnique();
             entity.Property(x => x.ThreeSlotDiscountPercent).HasPrecision(5, 2);
             entity.Property(x => x.ThreeSlotDiscountAmount).HasPrecision(18, 2);
+            entity.Property(x => x.FullDayDaytimeOnly).HasDefaultValue(false);
             entity.HasOne(x => x.Property).WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.Cascade);
             entity.ToTable(table =>
             {

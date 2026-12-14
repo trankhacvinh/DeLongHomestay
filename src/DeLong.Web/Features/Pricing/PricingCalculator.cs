@@ -26,7 +26,17 @@ public static class PricingCalculator
                 return (null, new("pricing_selection_invalid", "Danh sách khung giờ không thuộc cấu hình hiện tại."));
             if (policy.SurchargePercent is < 0 or > 100)
                 return (null, new("pricing_policy_invalid", "Mức phụ thu của ngày đặc biệt không hợp lệ."));
-            var isFullDay = day.Count == settings.ActiveRatesPerDay && day.Select(x => x.RateIndex).Order().SequenceEqual(Enumerable.Range(0, settings.ActiveRatesPerDay));
+            // Which selected slots make up "cả ngày": every rate of the day, or (branch option) every daytime rate,
+            // in which case an overnight slot booked with them keeps its own price.
+            bool[]? fullDayMask = null;
+            if (settings.FullDayRateIds is { Count: > 0 } fullDayRateIds)
+            {
+                var mask = day.Select(x => fullDayRateIds.Contains(x.RateId)).ToArray();
+                if (mask.Count(x => x) == fullDayRateIds.Count) fullDayMask = mask;
+            }
+            else if (day.Count == settings.ActiveRatesPerDay && day.Select(x => x.RateIndex).Order().SequenceEqual(Enumerable.Range(0, settings.ActiveRatesPerDay)))
+                fullDayMask = day.Select(_ => true).ToArray();
+            var isFullDay = fullDayMask is not null;
             if (policy.BookingMode == SpecialDayBookingMode.FullDayOnly && !isFullDay)
                 return (null, new("full_day_only", $"{policy.SpecialDayName ?? dayGroup.Key.ToString("dd/MM/yyyy")} chỉ cho phép đặt combo cả ngày."));
 
@@ -37,6 +47,7 @@ public static class PricingCalculator
             var applied = listPrices.ToArray();
             var comboPercent = 0m;
             var pricingRule = policy.DayProfile == PricingDayProfile.Weekend ? "weekend" : "weekday";
+            var rules = day.Select(_ => pricingRule).ToArray();
             if (isFullDay && settings.FullDayPricingEnabled)
             {
                 var fullDayPrice = policy.DayProfile == PricingDayProfile.Weekend && !settings.UseWeekdayFullDayPriceOnWeekend
@@ -44,8 +55,15 @@ public static class PricingCalculator
                     : settings.WeekdayFullDayPrice;
                 if (fullDayPrice is not > 0)
                     return (null, new("full_day_price_missing", "Phòng chưa được cấu hình giá combo cả ngày cho loại ngày đã chọn."));
-                Allocate(applied, listPrices, fullDayPrice.Value);
-                pricingRule = policy.DayProfile == PricingDayProfile.Weekend ? "weekend-full-day" : "weekday-full-day";
+                var included = Enumerable.Range(0, day.Count).Where(x => fullDayMask![x]).ToArray();
+                var share = new decimal[included.Length];
+                Allocate(share, included.Select(x => listPrices[x]).ToArray(), fullDayPrice.Value);
+                var fullDayRule = policy.DayProfile == PricingDayProfile.Weekend ? "weekend-full-day" : "weekday-full-day";
+                for (var position = 0; position < included.Length; position++)
+                {
+                    applied[included[position]] = share[position];
+                    rules[included[position]] = fullDayRule;
+                }
             }
             else if (settings.MultiSlotDiscountEnabled && policy.AllowThreeSlotCombo && day.Count == settings.MultiSlotCount)
             {
@@ -53,7 +71,7 @@ public static class PricingCalculator
                 {
                     var comboTotal = Math.Max(0, listPrices.Sum() - amount);
                     Allocate(applied, listPrices, comboTotal);
-                    pricingRule = $"{pricingRule}-combo-{settings.MultiSlotCount}-{amount:0}d";
+                    Array.Fill(rules, $"{pricingRule}-combo-{settings.MultiSlotCount}-{amount:0}d");
                 }
                 else
                 {
@@ -61,7 +79,7 @@ public static class PricingCalculator
                     var factor = (100m - comboPercent) / 100m;
                     var comboTotal = decimal.Round(listPrices.Sum() * factor, 0, MidpointRounding.AwayFromZero);
                     Allocate(applied, listPrices, comboTotal);
-                    pricingRule = $"{pricingRule}-combo-{settings.MultiSlotCount}-{comboPercent:0.##}";
+                    Array.Fill(rules, $"{pricingRule}-combo-{settings.MultiSlotCount}-{comboPercent:0.##}");
                 }
             }
 
@@ -75,7 +93,7 @@ public static class PricingCalculator
                 output.Add(new PricingSelectionResult(
                     day[index].ServiceDate, day[index].RateId, listPrices[index], applied[index], surcharges[index],
                     comboPercent, comboDiscount, policy.DayProfile, policy.SpecialPricingDayId,
-                    policy.SpecialDayName, policy.SurchargePercent, pricingRule));
+                    policy.SpecialDayName, policy.SurchargePercent, rules[index]));
             }
         }
 
