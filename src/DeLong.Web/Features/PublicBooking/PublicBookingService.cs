@@ -105,11 +105,14 @@ public sealed class PublicBookingService(AppDbContext db, BookingService booking
             {
                 var fullDayInputs = timeSlotRates.Select((rate, index) => new PricingSelectionInput(
                     availabilityDate.Value, index, rate.Id, rate.Name, rate.Price,
-                    rate.UseWeekdayPriceOnWeekend, rate.WeekendPrice)).ToList();
+                    rate.UseWeekdayPriceOnWeekend, rate.WeekendPrice))
+                    .Where((_, index) => !pricingSettings.FullDayDaytimeOnly || (timeSlotRates[index].Type == RoomRateType.TimeSlot && !timeSlotRates[index].IsOvernight))
+                    .ToList();
                 var calculationSettings = new PricingCalculationSettings(timeSlotRates.Count, true,
                     room.FullDayPrice, room.UseWeekdayFullDayPriceOnWeekend, room.WeekendFullDayPrice,
                     pricingSettings.ThreeSlotDiscountEnabled, pricingSettings.ThreeSlotCount,
-                    pricingSettings.ThreeSlotDiscountPercent, pricingSettings.ThreeSlotDiscountAmount);
+                    pricingSettings.ThreeSlotDiscountPercent, pricingSettings.ThreeSlotDiscountAmount,
+                    pricingSettings.FullDayDaytimeOnly ? fullDayInputs.Select(x => x.RateId).ToHashSet() : null);
                 var (fullDayPricing, _) = PricingCalculator.Calculate(fullDayInputs, calculationSettings,
                     new Dictionary<DateOnly, PricingDayPolicy> { [availabilityDate.Value] = datePolicy });
                 if (fullDayPricing is not null) fullDayPrice = fullDayPricing.TotalBeforeVoucher;

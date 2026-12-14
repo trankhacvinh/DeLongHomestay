@@ -50,6 +50,47 @@ public sealed class PricingCalculatorTests
     }
 
     [Fact]
+    public void Daytime_full_day_applies_to_three_slots_without_overnight()
+    {
+        var day = Slots(Monday, 3, 250m);
+        var settings = Settings(weekdayFullDayPrice: 650m, multiSlotDiscountAmount: 80m) with { FullDayRateIds = day.Select(x => x.RateId).ToHashSet() };
+
+        var (result, error) = Calculate(day, settings, [Policy(Monday)]);
+
+        Assert.Null(error);
+        Assert.Equal(650m, result!.RoomAmount);
+        Assert.All(result.Segments, x => Assert.Equal("weekday-full-day", x.PricingRule));
+    }
+
+    [Fact]
+    public void Daytime_full_day_keeps_the_overnight_price_when_booked_with_it()
+    {
+        var day = Slots(Monday, 3, 250m);
+        var overnight = Slot(Monday, 3, 380m);
+        var settings = Settings(weekdayFullDayPrice: 650m) with { FullDayRateIds = day.Select(x => x.RateId).ToHashSet() };
+
+        var (result, error) = Calculate([.. day, overnight], settings, [Policy(Monday)]);
+
+        Assert.Null(error);
+        Assert.Equal(1030m, result!.RoomAmount);
+        Assert.Equal("weekday", result.Segments.Single(x => x.RateId == overnight.RateId).PricingRule);
+        Assert.Equal(380m, result.Segments.Single(x => x.RateId == overnight.RateId).AppliedAmount);
+    }
+
+    [Fact]
+    public void Daytime_full_day_needs_every_daytime_slot()
+    {
+        var day = Slots(Monday, 3, 250m);
+        var settings = Settings(weekdayFullDayPrice: 650m, multiSlotCount: 2) with { FullDayRateIds = day.Select(x => x.RateId).ToHashSet() };
+
+        var (result, error) = Calculate(day.Take(2).ToList(), settings, [Policy(Monday)]);
+
+        Assert.Null(error);
+        Assert.Equal(450m, result!.RoomAmount);
+        Assert.All(result.Segments, x => Assert.StartsWith("weekday-combo-2", x.PricingRule));
+    }
+
+    [Fact]
     public void Three_slots_can_take_a_fixed_amount_off_the_total()
     {
         var (result, error) = Calculate(Slots(Monday, 3, 270m), Settings(multiSlotDiscountAmount: 80m), [Policy(Monday, surchargePercent: 10m)]);
