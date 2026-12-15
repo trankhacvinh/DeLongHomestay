@@ -46,6 +46,8 @@
                 savingHousekeeping: false,
                 savingNotifications: false,
                 savingCustomerAccounts: false,
+                residenceUrl: initial.residenceDeclarationLink?.url || '',
+                savingResidence: false,
                 savingPay2s: false,
                 sepay: { enabled: false, bankId: 'ACB', bankAccountNumber: '', qrAccountNumber: '', accountHolder: '', subAccount: '', memoPrefix: '', holdMinutes: 15, settlementGraceMinutes: 3, ...(initial.sePaySettings || {}), webhookKey: '', apiToken: '' },
                 sepayBranches: initial.sePayBranches || [],
@@ -123,7 +125,7 @@
                 return ({ succeeded: 'Đã ghi nhận', paid_after_expiry: 'Tiền đến muộn', amount_mismatch: 'Lệch số tiền', unmatched_code: 'Chưa khớp mã', additional_transfer: 'Chuyển thêm lần nữa' })[value] || value;
             },
             selectTab(tab) {
-                if (!['rooms', 'housekeeping', 'booking', 'customer-accounts', 'pay2s', 'notifications'].includes(tab)) return;
+                if (!['rooms', 'housekeeping', 'booking', 'customer-accounts', 'pay2s', 'notifications', 'residence'].includes(tab)) return;
                 this.activeTab = tab;
                 if (tab === 'customer-accounts') this.$nextTick(() => this.enhanceCustomerTerms());
                 if (tab === 'notifications') this.$nextTick(() => this.enhanceEmailTemplates());
@@ -212,6 +214,16 @@
                     placeholder: 'Nhập điều khoản đăng ký và sử dụng tài khoản khách…',
                     helpText: 'Nội dung được làm sạch trước khi lưu và mỗi lần thay đổi sẽ tăng phiên bản điều khoản.'
                 });
+            },
+            async saveResidenceLink() {
+                this.savingResidence = true;
+                try {
+                    const saved = await DeLongApi.put(`/api/admin/properties/${this.propertyId}/operations/residence-declaration-link`, { url: this.residenceUrl });
+                    this.residenceUrl = saved.url;
+                    this.notify('Đã lưu link Lưu trú. Tải lại trang để menu dùng link mới.', 'success');
+                } catch (error) {
+                    this.notify(error.message || 'Không thể lưu link Lưu trú.', 'error');
+                } finally { this.savingResidence = false; }
             },
             async saveCustomerAccountSettings() {
                 this.customerTermsEditor?.sync();

@@ -43,6 +43,9 @@
         <button id="settings-tab-notifications" type="button" role="tab" v-bind:aria-selected="activeTab === 'notifications'" aria-controls="settings-panel-notifications" v-bind:class="{ active: activeTab === 'notifications' }" v-on:click="selectTab('notifications')">
             <svg aria-hidden="true"><use href="#i-bell" /></svg><span>Thông báo & email</span>
         </button>
+        <button id="settings-tab-residence" type="button" role="tab" v-bind:aria-selected="activeTab === 'residence'" aria-controls="settings-panel-residence" v-bind:class="{ active: activeTab === 'residence' }" v-on:click="selectTab('residence')">
+            <svg aria-hidden="true"><use href="#i-external" /></svg><span>Lưu trú</span>
+        </button>
     </nav>
 
     <div id="settings-panel-rooms" class="settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-rooms" v-show="activeTab === 'rooms'">
@@ -193,6 +196,16 @@
     </section>
 
     <div id="settings-panel-booking" class="settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-booking" v-show="activeTab === 'booking'" data-booking-policy-tab></div>
+
+    <section id="settings-panel-residence" class="panel notification-settings-panel settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-residence" v-show="activeTab === 'residence'">
+        <div class="panel-head"><div><h2>Link khai báo lưu trú</h2><p class="small muted">Mục "Lưu trú" trong menu admin (dưới Tổng quan) mở link này ở tab mới. Mỗi cơ sở lưu link riêng. Để trống rồi lưu sẽ dùng lại link mặc định.</p></div></div>
+        <div class="panel-body">
+            <div class="notification-settings-grid">
+                <div class="field full"><label for="residence-declaration-url">Link trang Lưu trú</label><input id="residence-declaration-url" type="url" inputmode="url" maxlength="2000" placeholder="https://..." v-model.trim="residenceUrl" /><small>Chỉ nhận link bắt đầu bằng https://</small></div>
+            </div>
+            <div class="notification-settings-actions"><a class="btn" v-bind:href="residenceUrl" target="_blank" rel="noopener" v-if="residenceUrl.startsWith('https://')">Mở thử</a><button class="btn btn-primary" type="button" v-bind:disabled="savingResidence" v-on:click="saveResidenceLink">{{ savingResidence ? 'Đang lưu...' : 'Lưu link' }}</button></div>
+        </div>
+    </section>
 
     <section id="settings-panel-customer-accounts" class="panel notification-settings-panel settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-customer-accounts" v-show="activeTab === 'customer-accounts'">
         <div class="panel-head"><div><h2>Tài khoản và tích điểm của khách</h2><p class="small muted">Khách đăng nhập bằng số điện thoại để điền nhanh, xem lịch sử booking, quản lý giấy tờ và điểm thưởng.</p></div><span class="pill success" v-if="customerAccounts.loyaltyEnabled">Đang tích điểm</span></div>

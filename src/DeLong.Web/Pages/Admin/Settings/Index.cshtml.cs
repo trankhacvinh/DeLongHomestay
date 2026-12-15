@@ -1,7 +1,9 @@
 using System.Security.Claims;
 using System.Text.Json;
 using DeLong.Web.Common.Security;
+using DeLong.Web.Common.Operations;
 using DeLong.Web.Features.Notifications;
+using DeLong.Web.Features.Operations;
 using DeLong.Web.Features.Housekeeping;
 using DeLong.Web.Features.Rooms;
 using DeLong.Web.Features.CustomerAccounts;
@@ -20,7 +22,8 @@ public sealed class IndexModel(
     CustomerAccountSettingsService customerAccountSettingsService,
     Pay2SSettingsService pay2SSettingsService,
     SePaySettingsService sePaySettingsService,
-    CurrentPropertyService currentPropertyService) : PageModel
+    CurrentPropertyService currentPropertyService,
+    StoragePaths storagePaths) : PageModel
 {
     public Guid PropertyId { get; private set; }
     public string PageDataJson { get; private set; } = "{}";
@@ -51,6 +54,7 @@ public sealed class IndexModel(
                 ,pay2SSettings
                 ,sePaySettings = await sePaySettingsService.GetAsync(PropertyId, cancellationToken)
                 ,sePayBranches
+                ,residenceDeclarationLink = await new ResidenceDeclarationLinkStore(storagePaths).GetAsync(PropertyId, cancellationToken)
             },
             new JsonSerializerOptions(JsonSerializerDefaults.Web));
         return Page();

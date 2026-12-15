@@ -3,6 +3,7 @@
      UseVue (Vue 3), UseFlatpickr (date pickers), UseUploads (rich-text-tools; image-upload is always loaded because api.js uses it), UsePasswordStrength. *@
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @inject DeLong.Web.Common.Security.CurrentPropertyService CurrentPropertyService
+@inject DeLong.Web.Common.Operations.StoragePaths StoragePaths
 @{
     var csrf = Antiforgery.GetAndStoreTokens(Context).RequestToken;
     var path = Context.Request.Path.Value?.TrimEnd('/') ?? string.Empty;
@@ -44,6 +45,10 @@
     var userInitial = string.IsNullOrWhiteSpace(displayName) ? "A" : displayName.Trim().Substring(0, 1).ToUpperInvariant();
     var editorialTab = string.Equals(Context.Request.Query["tab"].ToString(), "blog", StringComparison.OrdinalIgnoreCase) ? "blog" : "gallery";
 
+    var residenceUrl = currentProperty is not null && canViewOperations
+        ? (await new DeLong.Web.Features.Operations.ResidenceDeclarationLinkStore(StoragePaths).GetAsync(currentProperty.Id, Context.RequestAborted)).Url
+        : null;
+
     var useVue = ViewData["UseVue"] is true;
     var useFlatpickr = ViewData["UseFlatpickr"] is true;
     var useUploads = ViewData["UseUploads"] is true;
@@ -55,6 +60,7 @@
         ("Vận hành", new List<NavItem>
         {
             new("Tổng quan", "i-grid", "/Admin/Index", "/Admin", Exact: true),
+            new("Lưu trú", "i-external", null, null, Visible: residenceUrl is not null, Href: residenceUrl, External: true),
             new("Lịch phòng", "i-calendar", "/Admin/CalendarV2", "/Admin/CalendarV2", Visible: canViewOperations),
             new("Lịch khóa phòng", "i-calendar", "/Admin/RoomBlocks", "/Admin/RoomBlocks", Visible: canViewOperations && canManageSettings),
             new("Đặt phòng", "i-booking", "/Admin/Bookings/Index", "/Admin/Bookings", Visible: canViewOperations),
