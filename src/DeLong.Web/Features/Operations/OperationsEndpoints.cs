@@ -134,6 +134,18 @@ public static class OperationsEndpoints
                 : Results.ValidationProblem(new Dictionary<string, string[]> { ["colors"] = [error] });
         }).RequireAuthorization("ManageRooms").AddEndpointFilter<ApiAntiforgeryFilter>();
 
+        admin.MapPut("/residence-declaration-link", async (
+            Guid propertyId,
+            UpdateResidenceDeclarationLinkRequest request,
+            StoragePaths paths,
+            CancellationToken cancellationToken) =>
+        {
+            var (link, error) = await new ResidenceDeclarationLinkStore(paths).SaveAsync(propertyId, request, cancellationToken);
+            return error is null
+                ? Results.Ok(link)
+                : Results.ValidationProblem(new Dictionary<string, string[]> { ["url"] = [error] });
+        }).RequireAuthorization("ManageRooms").AddEndpointFilter<ApiAntiforgeryFilter>();
+
         app.MapGet("/api/public/room-availability", async (
             [FromQuery] Guid? roomId,
             [FromQuery] string? room,
