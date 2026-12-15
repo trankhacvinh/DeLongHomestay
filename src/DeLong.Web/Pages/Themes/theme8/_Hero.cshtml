@@ -26,7 +26,14 @@
         .Take(6)
         .ToList();
 }
-<section class="t8-hero" data-t8-hero>
+<section class="t8-hero" data-t8-hero style="--t8-to:@Math.Clamp(roomCount, 1, 99)">
+    @* Opening, CSS only so it can never hold the page: the logo's arch draws itself while a counter runs to the
+       number of rooms, then the photo opens out of the arch to the full screen (.t8-hero-media clip-path). *@
+    <div class="t8-loader" aria-hidden="true">
+        <svg viewBox="0 0 120 150"><path d="M8 146V62a52 52 0 0 1 104 0v84z" pathLength="100"/></svg>
+        <span class="t8-loader-name">@H.SiteName</span>
+        <span class="t8-loader-count"></span>
+    </div>
     <div class="t8-hero-media" data-t8-depth="-0.18" aria-hidden="true">
         @for (var i = 0; i < slides.Count; i++)
         {

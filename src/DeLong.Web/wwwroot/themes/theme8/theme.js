@@ -65,13 +65,15 @@
             document.addEventListener("visibilitychange", function () { if (document.hidden) clearTimeout(timer); else run(); });
         }
         if (!anim) return;
+        // The CSS opening runs once a visit; the copy waits for the arch to open.
+        var loader = $(".t8-loader", root), wait = loader && getComputedStyle(loader).display !== "none" ? 2.6 : 0;
         if (h1) {
             splitTitle(h1);
-            gsap.from($$(".t8-c", h1), { yPercent: 115, rotate: 5, duration: 1.1, ease: "expo.out", stagger: 0.022, delay: 0.15 });
+            gsap.from($$(".t8-c", h1), { yPercent: 115, rotate: 5, duration: 1.1, ease: "expo.out", stagger: 0.022, delay: wait + 0.15 });
         }
-        gsap.from($$("[data-t8-rise]", root), { y: 26, autoAlpha: 0, duration: 0.9, ease: "power3.out", stagger: 0.1, delay: 0.6 });
-        gsap.from($(".t8-hero-media", root), { scale: 1.18, duration: 2.4, ease: "expo.out" });
-        gsap.from($$(".t8-arch, .t8-bokeh", root), { y: 140, autoAlpha: 0, duration: 1.8, ease: "expo.out", stagger: 0.12, delay: 0.3 });
+        gsap.from($$("[data-t8-rise]", root), { y: 26, autoAlpha: 0, duration: 0.9, ease: "power3.out", stagger: 0.1, delay: wait + 0.6 });
+        gsap.from($$("img", $(".t8-hero-media", root)), { scale: 1.3, duration: 2.6, ease: "expo.out", delay: wait ? 2 : 0 });
+        gsap.from($$(".t8-arch, .t8-bokeh", root), { y: 140, autoAlpha: 0, duration: 1.8, ease: "expo.out", stagger: 0.12, delay: wait + 0.3 });
 
         // Pointer depth: each layer follows the pointer by its own amount.
         var layers = $$("[data-t8-depth]", root).map(function (el) {
@@ -285,6 +287,58 @@
         drawSlots(); total();
     }
 
+
+    /* ---------- Room names: leaning and speeding with the scroll ---------- */
+    function marquee(track) {
+        var lean = gsap.quickTo(track, "skewX", { duration: 0.4, ease: "power3" });
+        ST.create({ trigger: track.parentElement, start: "top bottom", end: "bottom top",
+            onUpdate: function (st) { var v = st.getVelocity() / 300; lean(Math.max(-12, Math.min(12, -v * 2))); track.style.animationDuration = Math.max(10, 46 - Math.min(Math.abs(v), 6) * 6) + "s"; } });
+        ST.addEventListener("scrollEnd", function () { lean(0); track.style.animationDuration = ""; });
+    }
+
+    /* ---------- Doorway: the arch opens to the whole screen ---------- */
+    function door(section) {
+        var arch = $(".t8-door-arch", section), img = $("img", arch), txt = $(".t8-door-txt", section);
+        var mm = gsap.matchMedia();
+        mm.add("(min-width: 901px)", function () {
+            gsap.timeline({ scrollTrigger: { trigger: section, start: "top top", end: "+=150%", scrub: 1, pin: true } })
+                .to($(".t8-door-l", section), { xPercent: -60, autoAlpha: 0 }, 0).to($(".t8-door-r", section), { xPercent: 60, autoAlpha: 0 }, 0)
+                .to(arch, { width: "100vw", height: "100vh", borderRadius: 0, ease: "power2.in" }, 0)
+                .to(img, { scale: 1 }, 0)
+                .fromTo(txt, { autoAlpha: 0, y: 60 }, { autoAlpha: 1, y: 0 }, 0.55);
+        });
+        mm.add("(max-width: 900px)", function () {
+            gsap.timeline({ scrollTrigger: { trigger: section, start: "top 70%", end: "bottom 40%", scrub: 1 } })
+                .to(arch, { width: "100vw", height: "100svh", borderRadius: 0 }, 0).to(img, { scale: 1 }, 0)
+                .fromTo(txt, { autoAlpha: 0 }, { autoAlpha: 1 }, 0.5);
+        });
+    }
+
+    /* ---------- Room index: branch tabs, the photo that follows the pointer ---------- */
+    function roomIndex(root) {
+        $$("[data-t8-tab]", root).forEach(function (tab) {
+            tab.addEventListener("click", function () {
+                $$("[data-t8-tab]", root).forEach(function (t) { t.setAttribute("aria-pressed", String(t === tab)); });
+                $$("[data-t8-list]", root).forEach(function (l) { l.hidden = l.dataset.t8List !== tab.dataset.t8Tab; });
+                if (anim) gsap.from($$("[data-t8-list='" + tab.dataset.t8Tab + "'] li", root), { y: 26, autoAlpha: 0, stagger: 0.04, duration: 0.6, ease: "power3.out" });
+            });
+        });
+        var flt = $("[data-t8-float]");
+        if (!flt || !fine || !anim) return;
+        var x = gsap.quickTo(flt, "x", { duration: 0.6, ease: "power3" }), y = gsap.quickTo(flt, "y", { duration: 0.6, ease: "power3" });
+        gsap.set(flt, { xPercent: -50, yPercent: -50 });
+        window.addEventListener("pointermove", function (e) { x(e.clientX); y(e.clientY); });
+        $$("[data-t8-img]", root).forEach(function (a) {
+            a.addEventListener("mouseenter", function () {
+                if (!a.dataset.t8Img) return;
+                var img = document.createElement("img"); img.src = a.dataset.t8Img; img.alt = "";
+                flt.replaceChildren(img);
+                gsap.to(flt, { autoAlpha: 1, scale: 1, duration: 0.5, ease: "power3.out" });
+            });
+            a.addEventListener("mouseleave", function () { gsap.to(flt, { autoAlpha: 0, scale: 0.6, duration: 0.4 }); });
+        });
+    }
+
     function magnet(el) {
         if (!fine || !anim) return;
         el.addEventListener("pointermove", function (e) { var r = el.getBoundingClientRect(); gsap.to(el, { x: (e.clientX - r.left - r.width / 2) * 0.35, y: (e.clientY - r.top - r.height / 2) * 0.35, duration: 0.4 }); });
@@ -296,12 +350,20 @@
         var header = $(".public-site-header");
         var fit = function () { if (header) document.body.style.setProperty("--t8-header", header.offsetHeight + "px"); };
         fit(); window.addEventListener("resize", fit);
+        // The opening plays once a visit.
+        try { if (sessionStorage.getItem("t8-seen")) document.body.classList.add("t8-seen"); else sessionStorage.setItem("t8-seen", "1"); } catch (e) { }
         if (anim && ST) gsap.registerPlugin(ST);
         $$("[data-t8-hero]").forEach(hero);
         gallery();
         $$("[data-t8-film]").forEach(film);
         $$("[data-t8-price]").forEach(prices);
-        if (anim && ST) { reveals(); $$("[data-t8-rooms]").forEach(rooms); }
+        $$("[data-t8-index]").forEach(roomIndex);
+        if (anim && ST) {
+            reveals();
+            $$("[data-t8-rooms]").forEach(rooms);
+            $$("[data-t8-marquee]").forEach(marquee);
+            $$("[data-t8-door]").forEach(door);
+        }
         $$("[data-t8-magnet]").forEach(magnet);
         if (anim && ST) window.addEventListener("load", function () { ST.refresh(); });
     }
