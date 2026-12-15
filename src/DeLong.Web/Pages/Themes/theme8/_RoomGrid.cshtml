@@ -13,6 +13,25 @@
     var title = Text(block.Content, "title", "Hôm nay bạn muốn ở đâu?");
     var body = Text(block.Content, "body", "Bấm vào ảnh để xem trọn bộ ảnh của phòng.");
     var index = 0;
+    // The doorway photo: a second room's cover, so it differs from the hero's first slide.
+    var doorPhoto = rooms.Select(x => x.Room.GalleryLargeUrls?.FirstOrDefault() ?? x.Room.CoverCardUrl).Where(x => !string.IsNullOrWhiteSpace(x)).Skip(1).FirstOrDefault()
+        ?? rooms.Select(x => x.Room.CoverCardUrl).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x));
+    var groups = rooms.GroupBy(x => x.PropertyName).ToList();
+}
+@if (rooms.Count > 0)
+{
+    <div class="t8-marquee" aria-hidden="true"><div class="t8-marquee-track" data-t8-marquee>
+        @for (var copy = 0; copy < 2; copy++) { foreach (var item in rooms) { <span>@item.Room.Name</span> } }
+    </div></div>
+}
+@if (!string.IsNullOrWhiteSpace(doorPhoto))
+{
+    @* Doorway: a small arch between two words; scrolling opens it until the room fills the screen. *@
+    <section class="t8-door" aria-label="Bước qua cửa" data-t8-door>
+        <span class="t8-door-l" aria-hidden="true">Bước</span><span class="t8-door-r" aria-hidden="true">qua cửa</span>
+        <div class="t8-door-arch"><img src="@doorPhoto" alt="" loading="lazy" decoding="async" /></div>
+        <p class="t8-door-txt">Mỗi phòng là <em>một nơi chốn</em></p>
+    </section>
 }
 <section class="t8-rooms" id="t8-rooms" aria-labelledby="t8-rooms-title" data-t8-rooms>
     <span class="t8-shape t8-shape-ring" data-t8-depth="0.25" aria-hidden="true"></span>
@@ -54,6 +73,43 @@
             </li>
         </ul>
     </div>
+    @if (rooms.Count > 0)
+    {
+        @* Every room by branch: pointing at a name floats its photo next to the pointer (a thumbnail on phones). *@
+        <div class="public-container t8-index" data-t8-index>
+            <div class="t8-index-side">
+                <p>@rooms.Count phòng@(groups.Count > 1 ? $" ở {groups.Count} cơ sở" : string.Empty). Giá là một khung giờ.</p>
+                @if (groups.Count > 1)
+                {
+                    <div class="t8-index-tabs" role="group" aria-label="Cơ sở">
+                        @for (var g = 0; g < groups.Count; g++)
+                        {
+                            <button class="t8-tab" type="button" data-t8-tab="@g" aria-pressed="@(g == 0 ? "true" : "false")">@groups[g].Key <small>@groups[g].Count() phòng</small></button>
+                        }
+                    </div>
+                }
+            </div>
+            <div>
+                @for (var g = 0; g < groups.Count; g++)
+                {
+                    var n = 0;
+                    <ul class="t8-list" data-t8-list="@g" @(g == 0 ? string.Empty : "hidden")>
+                        @foreach (var item in groups[g])
+                        {
+                            n++;
+                            <li><a href="@PublicUrlBuilder.Room(item.PropertySiteSlug, item.Room.Slug)" data-t8-img="@item.Room.CoverCardUrl">
+                                <span class="t8-list-th">@if (!string.IsNullOrWhiteSpace(item.Room.CoverCardUrl)) { <img src="@item.Room.CoverCardUrl" alt="" loading="lazy" /> }</span>
+                                <span class="t8-list-n">@n.ToString("00")</span>
+                                <span class="t8-list-nm">@item.Room.Name</span>
+                                <span class="t8-list-pr">từ @item.Room.QuickFromPrice.ToString("N0")đ</span>
+                            </a></li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+        <div class="t8-float" aria-hidden="true" data-t8-float></div>
+    }
     <dialog class="t8-gallery" data-t8-gallery-dialog aria-label="Bộ ảnh phòng">
         <p class="t8-gallery-title" aria-hidden="true" data-t8-g-bigtitle></p>
         <div class="t8-gallery-stage" data-t8-g-stage></div>
