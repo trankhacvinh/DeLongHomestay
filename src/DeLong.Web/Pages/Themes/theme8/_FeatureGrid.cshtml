@@ -1,0 +1,45 @@
+@* Theme 8 · The film: mid-page, a letterboxed sequence of room photos plays by itself like a short film (cuts,
+   slow push-ins, a running timecode), with the block's items flashing as title cards. On wide screens the frame
+   grows from a rounded card to the full screen as it scrolls in. A pause button stops it. *@
+@model DeLong.Web.Pages.Themes.ThemeSectionModel
+@using System.Text.Json.Nodes
+@using DeLong.Web.Features.Site
+@using DeLong.Web.Pages.Themes
+@{
+    var Page = Model.Page;
+    var H = Model.Home;
+    var block = Model.Block;
+    string Text(JsonObject content, string key, string fallback = "") => ThemeHomeContext.Text(content, key, fallback);
+    var lines = (block.Content["items"] as JsonArray ?? new JsonArray())
+        .Select(x => x?.ToString() ?? string.Empty)
+        .Select(x => x.Split(new[] { " — ", " – ", " - ", ": " }, 2, StringSplitOptions.TrimEntries)[0])
+        .Where(x => !string.IsNullOrWhiteSpace(x)).Take(8).ToList();
+    if (lines.Count == 0) lines = Page.GlobalCatalog.Rooms.Select(x => x.Room.Name).Distinct().Take(6).ToList();
+    // Second photo of each room where it has one, so the film does not repeat the room covers above.
+    var frames = Page.GlobalCatalog.Rooms
+        .Select(x => x.Room.GalleryLargeUrls is { Count: > 1 } g ? g[1] : x.Room.GalleryLargeUrls?.FirstOrDefault() ?? x.Room.CoverCardUrl)
+        .Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().Take(10).ToList();
+    var body = Text(block.Content, "body");
+}
+<section class="t8-film" aria-labelledby="t8-film-title" data-t8-film>
+    <div class="public-container t8-head t8-head-center">
+        <p class="t8-kicker" data-t8-rise>@Text(block.Content, "eyebrow", "Một vòng các phòng")</p>
+        <h2 id="t8-film-title" data-t8-reveal>@PublicTitleAccent.Render(Text(block.Content, "title", "Bước vào trước khi bạn đến"))</h2>
+        @if (!string.IsNullOrWhiteSpace(body)) { <p data-t8-rise>@body</p> }
+    </div>
+    <div class="t8-film-frame" data-t8-film-frame>
+        <div class="t8-film-reel" aria-hidden="true">
+            @for (var i = 0; i < frames.Count; i++)
+            {
+                <img class="t8-film-shot@(i == 0 ? " is-on" : string.Empty)" src="@frames[i]" alt="" loading="lazy" decoding="async" data-t8-shot />
+            }
+        </div>
+        <span class="t8-film-bars" aria-hidden="true"></span>
+        <p class="t8-film-word" aria-hidden="true" data-t8-word>@(lines.FirstOrDefault())</p>
+        <span class="t8-film-tc" aria-hidden="true"><i></i><b data-t8-tc>00:00:00</b></span>
+        <button class="t8-film-pause" type="button" data-t8-film-pause aria-pressed="false" aria-label="Tạm dừng thước phim">❚❚</button>
+        <ul class="t8-film-lines">
+            @foreach (var line in lines) { <li data-t8-line>@line</li> }
+        </ul>
+    </div>
+</section>

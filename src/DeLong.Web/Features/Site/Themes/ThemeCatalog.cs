@@ -211,7 +211,31 @@ public static class ThemeCatalog
         ["/themes/theme7/theme.css"],
         ["/themes/theme7/theme.js"]);
 
-    public static readonly IReadOnlyList<ThemeDefinition> All = [Theme1, Theme2, Theme3, Theme4, Theme5, Theme6, Theme7];
+    public static readonly ThemeDefinition Theme8 = new(
+        "theme8",
+        "Theme 8 · Thế giới",
+        "Tối và điện ảnh: ảnh phòng tràn màn hình với chiều sâu nhiều lớp, tiêu đề chữ có chân cỡ lớn, lịch phòng ngay dưới. Các phòng trượt ngang trong khung vòm, bấm vào mở bộ ảnh toàn màn hình; giữa trang là một thước phim tự chạy; bảng giá có số tiền chạy.",
+        "/themes/theme8/preview.webp",
+        [
+            new("Hero", "Ảnh phòng tràn màn hình"),
+            new("AvailabilityCalendar", "Lịch phòng"),
+            new("RoomGrid", "Các phòng trượt ngang (bấm xem bộ ảnh)"),
+            new("FeatureGrid", "Thước phim giữa trang"),
+            new("Cta", "Bảng giá và lời mời đặt phòng"),
+            new("Faq", "Hỏi đáp"),
+            new("AvailabilitySearch", "Ô chọn ngày đặt nhanh", DefaultVisible: false),
+            new("RichText", "Đoạn văn tự do", DefaultVisible: false)
+        ],
+        [
+            new("cocoa", "Sô-cô-la & đồng", ["#140e0a", "#f3e8d8", "#e08a4c"]),
+            new("night", "Đêm xanh", ["#0c1417", "#edf1ee", "#e3a35c"]),
+            new("wine", "Rượu vang", ["#1a0d10", "#f4e8e2", "#e9a06e"])
+        ],
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Hero", "RoomGrid", "FeatureGrid", "Cta" },
+        ["/themes/theme8/theme.css"],
+        ["/vendor/gsap/3.13.0/gsap.min.js", "/vendor/gsap/3.13.0/ScrollTrigger.min.js", "/themes/theme8/theme.js"]);
+
+    public static readonly IReadOnlyList<ThemeDefinition> All = [Theme1, Theme2, Theme3, Theme4, Theme5, Theme6, Theme7, Theme8];
 
     public static ThemeDefinition Get(string? key) =>
         All.FirstOrDefault(x => string.Equals(x.Key, key, StringComparison.OrdinalIgnoreCase)) ?? Theme1;

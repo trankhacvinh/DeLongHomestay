@@ -1,0 +1,72 @@
+@* Theme 8 · Rooms: arched cards ride sideways while the section is pinned (a swipe row on phones). Pressing a
+   photo opens the room's own photos in the full-screen gallery (theme.js); the name still links to the room page. *@
+@model DeLong.Web.Pages.Themes.ThemeSectionModel
+@using System.Text.Json.Nodes
+@using DeLong.Web.Features.Site
+@using DeLong.Web.Pages.Themes
+@{
+    var Page = Model.Page;
+    var H = Model.Home;
+    var block = Model.Block;
+    string Text(JsonObject content, string key, string fallback = "") => ThemeHomeContext.Text(content, key, fallback);
+    var rooms = Page.SelectGlobalRooms(block.Content);
+    var title = Text(block.Content, "title", "Hôm nay bạn muốn ở đâu?");
+    var body = Text(block.Content, "body", "Bấm vào ảnh để xem trọn bộ ảnh của phòng.");
+    var index = 0;
+}
+<section class="t8-rooms" id="t8-rooms" aria-labelledby="t8-rooms-title" data-t8-rooms>
+    <span class="t8-shape t8-shape-ring" data-t8-depth="0.25" aria-hidden="true"></span>
+    <div class="public-container t8-head">
+        <p class="t8-kicker" data-t8-rise>@Text(block.Content, "eyebrow", "Các phòng")</p>
+        <h2 id="t8-rooms-title" data-t8-reveal>@PublicTitleAccent.Render(title)</h2>
+        @if (!string.IsNullOrWhiteSpace(body)) { <p data-t8-rise>@body</p> }
+    </div>
+    <div class="t8-rooms-pin">
+        <ul class="t8-rooms-track" data-t8-track>
+            @foreach (var item in rooms)
+            {
+                var room = item.Room;
+                var roomUrl = PublicUrlBuilder.Room(item.PropertySiteSlug, room.Slug);
+                index++;
+                <li class="t8-room" style="@H.RoomTone(room.Id)">
+                    <span class="t8-room-no" aria-hidden="true">@index.ToString("00")</span>
+                    <button class="t8-room-photo" type="button" data-t8-gallery="@ThemeHomeContext.RoomPhotos(room)" data-t8-gallery-title="@room.Name" data-t8-gallery-book="@PublicUrlBuilder.BookingHome(item.PropertySiteSlug)" aria-label="Xem bộ ảnh phòng @room.Name">
+                        @if (!string.IsNullOrWhiteSpace(room.CoverCardUrl))
+                        {
+                            <img src="@room.CoverCardUrl" alt="" width="600" height="800" loading="lazy" decoding="async" style="object-position:@((room.CoverFocalX * 100).ToString("0"))% @((room.CoverFocalY * 100).ToString("0"))%" />
+                        }
+                        else
+                        {
+                            <span class="t8-room-empty"></span>
+                        }
+                        <span class="t8-room-view" aria-hidden="true">Xem ảnh</span>
+                    </button>
+                    <div class="t8-room-body">
+                        <h3><a href="@roomUrl">@room.Name</a></h3>
+                        <span class="t8-room-price">từ @room.QuickFromPrice.ToString("N0")đ</span>
+                    </div>
+                    <p class="t8-room-meta">@item.PropertyName · @room.Capacity người</p>
+                </li>
+            }
+            <li class="t8-room-end">
+                <p>Chọn được phòng rồi?</p>
+                <a class="t8-btn t8-btn-solid" href="@PublicUrlBuilder.BookingHome()">Xem lịch phòng trống</a>
+            </li>
+        </ul>
+    </div>
+    <dialog class="t8-gallery" data-t8-gallery-dialog aria-label="Bộ ảnh phòng">
+        <p class="t8-gallery-title" aria-hidden="true" data-t8-g-bigtitle></p>
+        <div class="t8-gallery-stage" data-t8-g-stage></div>
+        <div class="t8-gallery-top">
+            <h2 data-t8-g-title></h2>
+            <span class="t8-gallery-count" data-t8-g-count></span>
+            <button class="t8-gallery-close" type="button" data-t8-g-close aria-label="Đóng">×</button>
+        </div>
+        <button class="t8-gallery-nav is-prev" type="button" data-t8-g-prev aria-label="Ảnh trước">‹</button>
+        <button class="t8-gallery-nav is-next" type="button" data-t8-g-next aria-label="Ảnh tiếp theo">›</button>
+        <div class="t8-gallery-foot">
+            <div class="t8-gallery-thumbs" data-t8-g-thumbs></div>
+            <a class="t8-btn t8-btn-solid" data-t8-g-book href="@PublicUrlBuilder.BookingHome()">Đặt phòng này</a>
+        </div>
+    </dialog>
+</section>

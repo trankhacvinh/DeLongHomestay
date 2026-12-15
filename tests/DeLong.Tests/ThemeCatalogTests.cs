@@ -187,11 +187,25 @@ public sealed class ThemeCatalogTests
 
     [Fact]
     [Trait("Category", "Unit")]
+    public void Theme8_puts_the_booking_calendar_right_under_its_hero_and_draws_its_own_rooms_film_and_prices()
+    {
+        var layout = ThemeModel.CurrentLayout(ThemeCatalog.Theme8, null, new List<HomeSectionDto>());
+        Assert.Equal(["Hero", "AvailabilityCalendar", "RoomGrid", "FeatureGrid", "Cta"], layout.Take(5).Select(x => x.Type));
+        Assert.All(layout.Take(5), x => Assert.True(x.Visible));
+        Assert.Equal("/Pages/Themes/theme1/_AvailabilityCalendar.cshtml", ThemeCatalog.Theme8.SectionPartial("AvailabilityCalendar"));
+        Assert.Equal("/Pages/Themes/theme8/_Cta.cshtml", ThemeCatalog.Theme8.SectionPartial("Cta"));
+        Assert.Equal("cocoa", ThemeCatalog.Theme8.Palettes[0].Key);
+        var scripts = ThemeCatalog.Theme8.Scripts.ToList();
+        Assert.True(scripts.IndexOf("/vendor/gsap/3.13.0/ScrollTrigger.min.js") < scripts.IndexOf("/themes/theme8/theme.js"));
+    }
+
+    [Fact]
+    [Trait("Category", "Unit")]
     public void Theme3_tells_its_story_before_the_rooms_and_loads_scrolltrigger_first()
     {
         var layout = ThemeModel.CurrentLayout(ThemeCatalog.Theme3, null, new List<HomeSectionDto>());
         Assert.Equal(["Hero", "FeatureGrid", "RoomGrid", "AvailabilityCalendar"], layout.Take(4).Select(x => x.Type));
-        Assert.Equal(["theme1", "theme2", "theme3", "theme4", "theme5", "theme6", "theme7"], ThemeCatalog.All.Select(x => x.Key));
+        Assert.Equal(["theme1", "theme2", "theme3", "theme4", "theme5", "theme6", "theme7", "theme8"], ThemeCatalog.All.Select(x => x.Key));
         var scripts = ThemeCatalog.Theme3.Scripts.ToList();
         Assert.True(scripts.IndexOf("/vendor/gsap/3.13.0/ScrollTrigger.min.js") < scripts.IndexOf("/themes/theme3/theme.js"));
     }

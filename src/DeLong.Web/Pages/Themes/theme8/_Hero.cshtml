@@ -1,0 +1,67 @@
+@* Theme 8 · Thế giới · Hero: room photos fill the screen and take turns, the title rises letter by letter, and
+   out-of-focus arches and light sit in front of and behind the copy so the pointer and the scroll move them at
+   different depths. *@
+@model DeLong.Web.Pages.Themes.ThemeSectionModel
+@using System.Text.Json.Nodes
+@using DeLong.Web.Features.Site
+@using DeLong.Web.Pages.Themes
+@{
+    var Page = Model.Page;
+    var H = Model.Home;
+    var block = Model.Block;
+    string Text(JsonObject content, string key, string fallback = "") => ThemeHomeContext.Text(content, key, fallback);
+    var roomCount = H.RoomCount;
+    var title = Text(block.Content, "title", roomCount > 1 ? $"{roomCount} phòng. {roomCount} thế giới." : "Một căn phòng, một thế giới.");
+    var body = Text(block.Content, "body", "Phòng riêng theo chủ đề, đặt theo khung giờ, qua đêm hoặc trọn ngày.");
+    var primaryText = Text(block.Content, "primaryText", "Đặt phòng");
+    var primaryUrl = Text(block.Content, "primaryUrl", "/booking");
+    var secondaryText = Text(block.Content, "secondaryText", "Xem các phòng");
+    var secondaryUrl = Text(block.Content, "secondaryUrl", "#t8-rooms");
+    // The Hero block's own photos first, then one cover from each room, so the slideshow shows the real rooms.
+    var slides = new[] { "imageUrl", "imageUrl2", "imageUrl3" }
+        .Select(k => (Url: Text(block.Content, k), Name: (string?)null))
+        .Concat(Page.GlobalCatalog.Rooms.Select(x => (Url: x.Room.GalleryLargeUrls?.FirstOrDefault() ?? x.Room.CoverCardUrl ?? string.Empty, Name: (string?)x.Room.Name)))
+        .Where(x => !string.IsNullOrWhiteSpace(x.Url))
+        .DistinctBy(x => x.Url)
+        .Take(6)
+        .ToList();
+}
+<section class="t8-hero" data-t8-hero>
+    <div class="t8-hero-media" data-t8-depth="-0.18" aria-hidden="true">
+        @for (var i = 0; i < slides.Count; i++)
+        {
+            <figure class="t8-slide@(i == 0 ? " is-on" : string.Empty)" data-t8-slide data-name="@slides[i].Name">
+                <img src="@slides[i].Url" alt="" @(i == 0 ? "fetchpriority=high" : "loading=lazy") decoding="async" />
+            </figure>
+        }
+        @if (slides.Count == 0)
+        {
+            <figure class="t8-slide t8-slide-empty is-on"></figure>
+        }
+    </div>
+    <span class="t8-hero-shade" aria-hidden="true"></span>
+    <span class="t8-bokeh t8-bokeh-back" data-t8-depth="-0.06" aria-hidden="true"><i></i><i></i><i></i></span>
+    <div class="public-container t8-hero-copy" data-t8-depth="0.08">
+        <h1 data-t8-split>@PublicTitleAccent.Render(title, 3)</h1>
+        <p class="t8-hero-lead" data-t8-rise>@body</p>
+        <div class="t8-hero-actions" data-t8-rise>
+            <a class="t8-btn t8-btn-solid" href="@H.ScopedUrl(primaryUrl)">@primaryText<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M1 7h11M8 3l4 4-4 4"/></svg></a>
+            @if (!string.IsNullOrWhiteSpace(secondaryText) && !string.IsNullOrWhiteSpace(secondaryUrl))
+            {
+                <a class="t8-btn t8-btn-line" href="@H.ScopedUrl(secondaryUrl)">@secondaryText</a>
+            }
+        </div>
+    </div>
+    @* Foreground depth: two soft arches and light spots, blurred like they sit just in front of the lens. *@
+    <span class="t8-arch t8-arch-a" data-t8-depth="0.35" aria-hidden="true"></span>
+    <span class="t8-arch t8-arch-b" data-t8-depth="0.55" aria-hidden="true"></span>
+    <span class="t8-bokeh t8-bokeh-front" data-t8-depth="0.7" aria-hidden="true"><i></i><i></i></span>
+    <div class="public-container t8-hero-foot" aria-hidden="true">
+        <span class="t8-hero-now"><small>Đang xem</small><b data-t8-now>@(slides.FirstOrDefault().Name ?? H.SiteName)</b></span>
+        @if (H.FromPrice > 0)
+        {
+            <span class="t8-hero-price">Khung giờ từ <b>@H.FromPrice.ToString("N0")đ</b></span>
+        }
+        <span class="t8-hero-bar"><i data-t8-bar></i></span>
+    </div>
+</section>
