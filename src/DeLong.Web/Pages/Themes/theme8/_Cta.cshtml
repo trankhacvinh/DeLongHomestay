@@ -1,0 +1,57 @@
+@* Theme 8 · Prices and the closing invitation. The price board lists each room's real slots from the booking
+   system; picking slots runs the total up. Packages (three slots, a full day) are priced by the booking page,
+   so the board only says they apply and never computes a discount itself. *@
+@model DeLong.Web.Pages.Themes.ThemeSectionModel
+@using System.Text.Json
+@using System.Text.Json.Nodes
+@using DeLong.Web.Domain.Enums
+@using DeLong.Web.Features.Site
+@using DeLong.Web.Pages.Themes
+@{
+    var Page = Model.Page;
+    var H = Model.Home;
+    var block = Model.Block;
+    string Text(JsonObject content, string key, string fallback = "") => ThemeHomeContext.Text(content, key, fallback);
+    var title = Text(block.Content, "title");
+    if (string.IsNullOrWhiteSpace(title)) title = "Đặt một khung cho hôm nay";
+    var body = Text(block.Content, "body");
+    var priced = Page.GlobalCatalog.Rooms
+        .Where(x => x.Room.Rates.Any(r => r.Type != RoomRateType.Nightly && r.Price > 0))
+        .Select(x => new
+        {
+            n = x.Room.Name,
+            book = PublicUrlBuilder.BookingHome(x.PropertySiteSlug),
+            rates = x.Room.Rates.Where(r => r.Type != RoomRateType.Nightly && r.Price > 0)
+                .OrderBy(r => r.Type).ThenBy(r => r.StartTime)
+                .Select(r => new { n = r.Name, t = $"{r.StartTime}–{r.EndTime}", p = r.Price })
+        })
+        .ToList();
+}
+<section class="t8-close" data-t8-close>
+    <span class="t8-shape t8-shape-arch" data-t8-depth="0.2" aria-hidden="true"></span>
+    @if (priced.Count > 0)
+    {
+        <div class="public-container t8-price" data-t8-price="@JsonSerializer.Serialize(priced)">
+            <div class="t8-head">
+                <p class="t8-kicker" data-t8-rise>Bảng giá</p>
+                <h2 data-t8-reveal>Chọn khung, <em>giá tự tính.</em></h2>
+                <p data-t8-rise>Giá từng khung lấy từ hệ thống đặt phòng. Đặt từ 3 khung trở lên được tính giá gói, giá cuối hiện khi bạn chọn trên lịch phòng.</p>
+            </div>
+            <div class="t8-price-grid">
+                <div class="t8-price-rooms" role="group" aria-label="Phòng" data-t8-price-rooms></div>
+                <div>
+                    <div class="t8-price-slots" role="group" aria-label="Khung giờ" data-t8-price-slots></div>
+                    <div class="t8-price-total">
+                        <p class="t8-price-sum" aria-live="polite"><span data-t8-price-sum>0</span><small>đ</small></p>
+                        <p class="t8-price-note" data-t8-price-note>Chọn một hoặc nhiều khung giờ.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    <div class="public-container t8-close-inner">
+        <h2 data-t8-reveal>@PublicTitleAccent.Render(title)</h2>
+        @if (!string.IsNullOrWhiteSpace(body)) { <p data-t8-rise>@body</p> }
+        <span class="t8-magnet" data-t8-magnet><a class="t8-btn t8-btn-solid t8-btn-xl" href="@H.ScopedUrl(Text(block.Content, "buttonUrl", "/booking"))">@Text(block.Content, "buttonText", "Đặt phòng")<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M1 7h11M8 3l4 4-4 4"/></svg></a></span>
+    </div>
+</section>
