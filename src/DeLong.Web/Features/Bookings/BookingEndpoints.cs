@@ -54,6 +54,7 @@ public static class BookingEndpoints
             BookingService service,
             CancellationToken cancellationToken) =>
         {
+            if (!BookingDisplayColors.CanChoose(user)) request.DisplayColor = null;
             var (booking, error) = await service.CreateAsync(
                 propertyId, request, GetUserId(user), cancellationToken);
             if (error is not null) return ToProblem(error);
@@ -72,6 +73,7 @@ public static class BookingEndpoints
             BookingService service,
             CancellationToken cancellationToken) =>
         {
+            if (!BookingDisplayColors.CanChoose(user)) request.UpdateDisplayColor = false;
             var (booking, error) = await service.UpdateAsync(
                 propertyId, bookingId, request, GetUserId(user), cancellationToken);
             if (error is not null) return ToProblem(error);

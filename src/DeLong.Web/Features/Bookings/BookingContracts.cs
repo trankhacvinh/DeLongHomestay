@@ -42,7 +42,8 @@ public sealed record BookingDto(
 
 public sealed class CreateBookingRequest
 {
-    public string? DisplayColor { get; init; }
+    // Settable so the endpoint can drop it for accounts that may not pick a manual colour (Staff).
+    public string? DisplayColor { get; set; }
     public Guid RoomId { get; init; }
     public Guid? CustomerId { get; init; }
     public string CustomerName { get; init; } = string.Empty;
@@ -85,8 +86,8 @@ public sealed record CreateBookingRateSegmentRequest(
 
 public sealed class UpdateBookingRequest
 {
-    public bool UpdateDisplayColor { get; init; }
-    public string? DisplayColor { get; init; }
+    public bool UpdateDisplayColor { get; set; }
+    public string? DisplayColor { get; set; }
     public Guid RoomId { get; init; }
     public Guid CustomerId { get; init; }
     public string CustomerName { get; init; } = string.Empty;

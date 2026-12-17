@@ -3,6 +3,8 @@
         ?? DeLong.Web.Features.Bookings.BookingDisplayColors.Options;
     var savedColorCondition = $"form.displayColor && !{System.Text.Json.JsonSerializer.Serialize(colors.Select(x => x.Value))}.includes(form.displayColor)";
 }
+@if (DeLong.Web.Features.Bookings.BookingDisplayColors.CanChoose(User))
+{
 <div class="field mt-16">
     <label for="booking-display-color">Màu hiển thị trên lịch</label>
     <select id="booking-display-color" v-model="form.displayColor">
@@ -15,3 +17,4 @@
     </select>
     <small>Màu nợ theo cấu hình luôn được ưu tiên khi còn tiền phải thu, kể cả booking hoàn tất. Khi hết nợ: ghi chú → màu Có yêu cầu đặc biệt; không có ghi chú → màu thủ công hoặc màu tự động. Màu không thay đổi số tiền hoặc trạng thái đặt phòng.</small>
 </div>
+}
