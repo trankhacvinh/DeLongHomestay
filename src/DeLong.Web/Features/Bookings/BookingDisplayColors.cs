@@ -19,6 +19,11 @@ public static partial class BookingDisplayColors
         .Select(group => (group.Key, $"{string.Join(" / ", group.Select(x => x.Name))} — {group.Key}"))
         .ToList();
 
+    // Only Admin and Manager pick a manual calendar colour. Staff (sale) bookings always use the
+    // automatic colours, so Giờ linh động / Nhiều khung show correctly.
+    public static bool CanChoose(System.Security.Claims.ClaimsPrincipal user) =>
+        user.IsInRole("Admin") || user.IsInRole("Manager");
+
     public static bool IsValid(string? color) => color is null || HexColor().IsMatch(color);
 
     public static string? Normalize(string? color) => color?.ToUpperInvariant();

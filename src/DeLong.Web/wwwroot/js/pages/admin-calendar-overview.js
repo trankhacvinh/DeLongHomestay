@@ -112,6 +112,9 @@
         else if (Number(range?.status) === 1) visual = { key: 'held', color: colors.heldColor || '#D39B3C', label: 'Giữ phòng' };
         else if (Number(range?.status) === 3) visual = { key: 'checkedIn', color: colors.checkedInColor || '#176B63', label: 'Đã nhận phòng' };
         else visual = { key: 'confirmed', color: colors.confirmedColor || '#397967', label: Number(range?.status) === 4 ? 'Hoàn tất' : 'Đã xác nhận' };
+        // Giờ linh động / nhiều khung always show their own colour: a manual colour (often the
+        // "Đã có khách" colour picked by staff) must not hide them.
+        if (visual.key === 'flexible' || visual.key === 'mixed') return visual;
         return range?.displayColor ? { ...visual, color: range.displayColor } : visual;
     }
 

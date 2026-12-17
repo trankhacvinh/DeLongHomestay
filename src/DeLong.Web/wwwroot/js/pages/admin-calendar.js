@@ -201,6 +201,8 @@
                 if (Number(booking?.balanceAmount || 0) > 0) return visual;
                 if (![5, 6].includes(Number(booking?.status)) && String(booking?.note || '').trim())
                     return { color: this.calendarColors.specialRequestColor || '#7C5CC4', label: 'Có yêu cầu đặc biệt' };
+                // Giờ linh động / nhiều khung keep their own colour even when a manual colour was saved.
+                if (visual.key === 'flexible' || visual.key === 'mixed') return visual;
                 return booking?.displayColor ? { ...visual, color: booking.displayColor, manual: true } : visual;
             },
             automaticBookingVisual(booking) {
@@ -208,8 +210,8 @@
                 if (Number(booking?.balanceAmount || 0) > 0) return { color: colors.unpaidColor || '#C94B4B', label: 'Chưa thanh toán hết' };
                 if (String(booking?.note || '').trim()) return { color: colors.specialRequestColor || '#7C5CC4', label: 'Có yêu cầu đặc biệt' };
                 if (booking?.isFlexibleTime ?? (Number(booking?.type) === 0 && !booking?.roomRateId && Number(booking?.rateSegmentCount || 0) === 0))
-                    return { color: colors.flexibleTimeColor || '#D6A72C', label: 'Giờ linh động' };
-                if (booking?.isMixedSlot ?? (Number(booking?.rateSegmentCount || 0) > 1)) return { color: colors.mixedSlotColor || '#287D9B', label: 'Booking nhiều khung' };
+                    return { key: 'flexible', color: colors.flexibleTimeColor || '#D6A72C', label: 'Giờ linh động' };
+                if (booking?.isMixedSlot ?? (Number(booking?.rateSegmentCount || 0) > 1)) return { key: 'mixed', color: colors.mixedSlotColor || '#287D9B', label: 'Booking nhiều khung' };
                 if (Number(booking?.status) === 0) return { color: colors.requestedColor || '#64748B', label: 'Yêu cầu' };
                 if (Number(booking?.status) === 1) return { color: colors.heldColor || '#D39B3C', label: 'Giữ phòng' };
                 return { color: colors.confirmedColor || '#397967', label: Number(booking?.status) === 4 ? 'Hoàn tất' : 'Đã xác nhận' };
