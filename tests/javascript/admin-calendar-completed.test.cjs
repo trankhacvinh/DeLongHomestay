@@ -70,3 +70,10 @@ test('history overlay respects server classification even when old rate metadata
     assert.equal(row.isMixedSlot, true);
     assert.equal(row.isFlexibleTime, false);
 });
+
+test('flexible and multi-slot colours win over a saved manual colour', () => {
+    assert.equal(visual({ status: 2, isFlexibleTime: true, displayColor: '#FFAF5F' }).key, 'flexible');
+    assert.equal(visual({ status: 2, isFlexibleTime: true, displayColor: '#FFAF5F' }).color, '#D6A72C');
+    assert.equal(visual({ status: 2, isMixedSlot: true, displayColor: '#FFAF5F' }).color, '#287D9B');
+    assert.equal(visual({ status: 2, isMixedSlot: true, balanceAmount: 1, displayColor: '#FFAF5F' }).key, 'unpaid');
+});

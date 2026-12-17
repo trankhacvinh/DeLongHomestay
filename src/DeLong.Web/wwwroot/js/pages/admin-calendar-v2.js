@@ -295,6 +295,9 @@
         if (!range?.isRoomBlock && Number(range?.balanceAmount || 0) > 0) return visual;
         if (!range?.isRoomBlock && ![5, 6].includes(Number(range?.status)) && range?.hasSpecialRequest === true)
             return { key: 'special', color: state.colors.specialRequestColor || '#7C5CC4', label: 'Có yêu cầu đặc biệt' };
+        // Giờ linh động / nhiều khung always show their own colour: a manual colour (often the
+        // "Đã có khách" colour picked by staff) must not hide them.
+        if (visual.key === 'flexible' || visual.key === 'mixed') return visual;
         return !range?.isRoomBlock && range?.displayColor ? { ...visual, color: range.displayColor, manual: true } : visual;
     }
 

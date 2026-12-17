@@ -74,6 +74,12 @@ test('Bars use the calendar colour settings with the same priority as the other 
     assert.equal(bookingVisual({ status: 2, displayColor: '#abcdef' }, colors).color, '#abcdef');
 });
 
+test('Flexible and multi-slot bookings keep their colour even with a saved manual colour', () => {
+    const colors = { flexibleTimeColor: '#FAFE01', mixedSlotColor: '#945600', confirmedColor: '#FFAF5F' };
+    assert.equal(bookingVisual({ status: 2, isFlexibleTime: true, displayColor: '#FFAF5F' }, colors).color, '#FAFE01');
+    assert.equal(bookingVisual({ status: 2, isMixedSlot: true, displayColor: '#FFAF5F' }, colors).color, '#945600');
+});
+
 test('Day summary counts rooms with a guest now and slots still wholly free', () => {
     const now = Date.parse('2026-12-09T12:00:00Z'); // 19:00 local
     const stats = dayStats(data([
