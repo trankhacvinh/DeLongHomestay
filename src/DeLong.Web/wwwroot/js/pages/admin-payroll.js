@@ -340,7 +340,13 @@
                 if (!keys.length) { if (this.saveState === 'saving') this.saveState = 'saved'; return; }
                 this.pending = {}; this.inflight = true; this.saveState = 'saving';
                 try {
-                    await DeLongApi.put(`/api/admin/properties/${this.propertyId}/payroll/attendance`, { month: this.month, cells: keys.map(k => batch[k]) });
+                    // Each cell is saved under its own month: edits made just before switching month must not be sent with the new month (the server rejects them).
+                    const byMonth = {};
+                    keys.forEach(k => { const c = batch[k]; (byMonth[c.date.slice(0, 7)] ||= []).push(c); });
+                    for (const [month, cells] of Object.entries(byMonth)) {
+                        await DeLongApi.put(`/api/admin/properties/${this.propertyId}/payroll/attendance`, { month, cells });
+                        cells.forEach(c => delete batch[cellKey(c.employeeId, c.date, c.slot)]);
+                    }
                     this.saveState = 'saved';
                     if (this.canManagePayroll && !Object.keys(this.pending).length) this.load({ quiet: true });
                 } catch (e) {
