@@ -130,6 +130,7 @@ public sealed class SePayService(AppDbContext db, SePaySettingsService settings,
             return (200, received.Outcome);
         }
         var now = DateTime.UtcNow;
+        var expiredBeforePayment = intent!.Status == Pay2SPaymentIntentStatus.Expired;
         var late = Pay2SPaymentLifecycle.IsSuccessfulPaymentLate(intent!.Status, intent.Booking.Status, now, intent.ReleaseAtUtc) ||
             intent.Booking.Status is BookingStatus.Completed or BookingStatus.NoShow;
         var payment = new Payment
@@ -148,7 +149,7 @@ public sealed class SePayService(AppDbContext db, SePaySettingsService settings,
         var previousBookingStatus = intent.Booking.Status;
         // Tiền đúng số nhưng về sau khi hệ thống đã tự hủy vì hết giờ: nếu phòng vẫn trống thì
         // tự xác nhận lại, nhân viên không phải xử lý tay. Các trường hợp khác vẫn báo "bắt buộc xử lý".
-        var restored = late && await CanRestoreExpiredBookingAsync(intent, now, ct);
+        var restored = late && expiredBeforePayment && await CanRestoreExpiredBookingAsync(intent, now, ct);
         if (restored)
         {
             await DeLong.Web.Features.Cancellations.CancellationRecorder.MarkRestoredAsync(db, intent.BookingId, ct);
@@ -193,7 +194,7 @@ public sealed class SePayService(AppDbContext db, SePaySettingsService settings,
     private async Task<bool> CanRestoreExpiredBookingAsync(Pay2SPaymentIntent intent, DateTime now, CancellationToken ct)
     {
         var booking = intent.Booking;
-        if (intent.Status != Pay2SPaymentIntentStatus.Expired || booking.Status != BookingStatus.Cancelled || booking.CheckOutUtc <= now)
+        if (booking.Status != BookingStatus.Cancelled || booking.CheckOutUtc <= now)
             return false;
         var cancellations = await db.BookingCancellations.AsNoTracking()
             .Where(x => x.BookingId == booking.Id && x.RestoredAtUtc == null)
