@@ -112,12 +112,12 @@
                 <div v-if="guestDetails.loading" class="admin-booking-details-loading">Đang tải email, số khách và CCCD…</div>
                 <div v-else-if="guestDetails.error" class="admin-booking-details-error"><strong>Không tải được thông tin người đặt.</strong><span>{{ guestDetails.error }}</span></div>
                 <template v-else>
-                    <div class="admin-booking-guest-grid">
-                        <div class="is-primary"><span>Họ tên</span><strong>{{ selectedBooking.customerName }}</strong></div>
-                        <div class="is-primary"><span>Số điện thoại</span><strong>{{ selectedBooking.customerPhone }}</strong></div>
-                        <div><span>Email</span><strong>{{ guestDetails.customerEmail || 'Không cung cấp' }}</strong></div>
-                        <div><span>Số khách</span><strong>{{ guestDetails.guestCount || 1 }} khách</strong><small>Tối đa {{ guestDetails.maxGuests || 1 }} khách/phòng</small></div>
-                    </div>
+                    <dl class="admin-booking-guest-list">
+                        <div><dt>Họ tên</dt><dd>{{ selectedBooking.customerName || '—' }}</dd></div>
+                        <div><dt>Số điện thoại</dt><dd class="admin-booking-phone">{{ selectedBooking.customerPhone || '—' }}</dd></div>
+                        <div><dt>Email</dt><dd>{{ guestDetails.customerEmail || 'Không cung cấp' }}</dd></div>
+                        <div><dt>Số khách</dt><dd>{{ guestDetails.guestCount || 1 }} khách <small>(tối đa {{ guestDetails.maxGuests || 1 }} khách/phòng)</small></dd></div>
+                    </dl>
                     <div class="admin-booking-policy-state" v-bind:class="{ 'is-staff': !guestDetails.policyAccepted }">{{ guestDetails.policyAccepted ? 'Đã đồng ý Nội quy & Chính sách' : (Number(selectedBooking.creationOrigin) === 1 ? 'Booking web chưa đồng bộ đủ xác nhận chính sách' : (Number(selectedBooking.creationOrigin) === 2 ? 'Booking do nhân viên tạo' : 'Chưa có xác nhận Nội quy & Chính sách')) }}</div>
                     <div class="admin-booking-id-title"><strong>CCCD / giấy tờ tùy thân</strong><span>{{ guestDetails.documents.length }}/2 ảnh</span></div>
                     <div class="admin-booking-detail-id-grid">

@@ -4,6 +4,12 @@ namespace DeLong.Web.Features.Payments;
 
 public static class Pay2SPaymentLifecycle
 {
+    /// <summary>Lý do ghi vào hồ sơ hủy khi hệ thống tự hủy vì hết giờ thanh toán.</summary>
+    public const string ExpiryCancelReason = "Hết thời gian thanh toán, hệ thống tự hủy.";
+
+    /// <summary>Kết quả xử lý tiền đến muộn khi hệ thống tự xác nhận lại booking (phòng vẫn trống).</summary>
+    public const string AutoConfirmedResolution = "AutoConfirmed";
+
     public static DateTime CalculateReleaseAtUtc(
         DateTime paymentExpiresAtUtc,
         int settlementGraceMinutes,

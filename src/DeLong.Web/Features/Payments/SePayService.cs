@@ -130,6 +130,7 @@ public sealed class SePayService(AppDbContext db, SePaySettingsService settings,
             return (200, received.Outcome);
         }
         var now = DateTime.UtcNow;
+        var expiredBeforePayment = intent!.Status == Pay2SPaymentIntentStatus.Expired;
         var late = Pay2SPaymentLifecycle.IsSuccessfulPaymentLate(intent!.Status, intent.Booking.Status, now, intent.ReleaseAtUtc) ||
             intent.Booking.Status is BookingStatus.Completed or BookingStatus.NoShow;
         var payment = new Payment
@@ -146,16 +147,35 @@ public sealed class SePayService(AppDbContext db, SePaySettingsService settings,
         intent.CallbackReceivedAtUtc = now;
         intent.LastCallbackAttemptAtUtc = now;
         var previousBookingStatus = intent.Booking.Status;
-        var confirmed = !late && intent.Booking.Status is BookingStatus.Requested or BookingStatus.Held;
+        // Tiền đúng số nhưng về sau khi hệ thống đã tự hủy vì hết giờ: nếu phòng vẫn trống thì
+        // tự xác nhận lại, nhân viên không phải xử lý tay. Các trường hợp khác vẫn báo "bắt buộc xử lý".
+        var restored = late && expiredBeforePayment && await CanRestoreExpiredBookingAsync(intent, now, ct);
+        if (restored)
+        {
+            await DeLong.Web.Features.Cancellations.CancellationRecorder.MarkRestoredAsync(db, intent.BookingId, ct);
+            intent.Booking.Status = BookingStatus.Confirmed;
+            intent.LatePaymentResolution = Pay2SPaymentLifecycle.AutoConfirmedResolution;
+            intent.LatePaymentResolutionNote = "Tiền SePay về muộn, phòng vẫn trống nên hệ thống tự xác nhận lại.";
+            intent.LatePaymentResolvedAtUtc = now;
+            payment.Note = "SePay: tiền đến sau khi phiên đóng; phòng còn trống nên tự xác nhận lại.";
+        }
+        var confirmed = restored || !late && intent.Booking.Status is BookingStatus.Requested or BookingStatus.Held;
         if (confirmed) intent.Booking.Status = BookingStatus.Confirmed;
         if (!late) await vouchers.MarkRedeemedAsync(intent.BookingId, ct);
-        received.Outcome = late ? "paid_after_expiry" : "succeeded";
-        new DeLong.Web.Common.Auditing.AuditService(db).Add(intent.PropertyId, "Booking", intent.BookingId, "AutoPaymentConfirmed", null,
+        received.Outcome = restored ? "paid_after_expiry_restored" : late ? "paid_after_expiry" : "succeeded";
+        new DeLong.Web.Common.Auditing.AuditService(db).Add(intent.PropertyId, "Booking", intent.BookingId,
+            restored ? "LatePaymentAutoConfirmed" : "AutoPaymentConfirmed", null,
             new { Status = previousBookingStatus.ToString() },
             new { Status = intent.Booking.Status.ToString(), PaymentAmount = payment.Amount, PaymentMethod = payment.Method.ToString() });
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
-        if (late) await notifications.NotifyLatePay2SPaymentAsync(propertyId, intent.BookingId, payment.Amount, ct, "SePay");
+        if (restored)
+        {
+            DeLong.Web.Features.Operations.OperationsRealtimeBroker.Shared.Publish(
+                DeLong.Web.Features.Operations.OperationsRealtimeEvent.Create(
+                    intent.PropertyId, DeLong.Web.Features.Operations.OperationsEventTypes.BookingStatusChanged, intent.BookingId, intent.Booking.RoomId));
+        }
+        if (late && !restored) await notifications.NotifyLatePay2SPaymentAsync(propertyId, intent.BookingId, payment.Amount, ct, "SePay");
         else
         {
             var paid = await payments.GetNetPaidAsync(propertyId, intent.BookingId, ct);
@@ -164,6 +184,33 @@ public sealed class SePayService(AppDbContext db, SePaySettingsService settings,
             await emails.QueueAutomaticAsync(propertyId, intent.BookingId, ct);
         }
         return (200, received.Outcome);
+    }
+
+    /// <summary>
+    /// Chỉ tự khôi phục booking mà chính hệ thống đã hủy vì hết giờ thanh toán (không phải nhân viên/khách hủy),
+    /// chưa quá giờ trả phòng, không dùng voucher (lượt voucher đã được trả lại khi hủy), phòng không bị khóa
+    /// và không có booking khác chen vào khung giờ đó. Gọi trong transaction đang giữ khóa booking.
+    /// </summary>
+    private async Task<bool> CanRestoreExpiredBookingAsync(Pay2SPaymentIntent intent, DateTime now, CancellationToken ct)
+    {
+        var booking = intent.Booking;
+        if (booking.Status != BookingStatus.Cancelled || booking.CheckOutUtc <= now)
+            return false;
+        var cancellations = await db.BookingCancellations.AsNoTracking()
+            .Where(x => x.BookingId == booking.Id && x.RestoredAtUtc == null)
+            .ToListAsync(ct);
+        if (cancellations.Count == 0 || cancellations.Any(x => x.CancelledByUserId != null || x.Reason != Pay2SPaymentLifecycle.ExpiryCancelReason))
+            return false;
+        if (await db.VoucherRedemptions.AsNoTracking().AnyAsync(x => x.BookingId == booking.Id, ct)) return false;
+        // Khóa phòng như lúc nhận đặt phòng, để không có booking mới chen vào giữa lúc kiểm tra và lúc lưu.
+        await using var roomGuard = await DeLong.Web.Features.Rooms.RoomBookingGuard.AcquireAsync(db, booking.PropertyId, booking.RoomId, ct);
+        if (await DeLong.Web.Features.Rooms.RoomBookingGuard.HasScheduledLockAsync(db, booking.PropertyId, booking.RoomId,
+                booking.CheckInUtc, booking.CheckOutUtc, ct))
+            return false;
+        var occupying = BookingRules.OccupyingStatuses;
+        return !await db.Bookings.AsNoTracking().AnyAsync(x => x.PropertyId == booking.PropertyId && x.RoomId == booking.RoomId &&
+            x.Id != booking.Id && occupying.Contains(x.Status) &&
+            x.CheckInUtc < booking.CheckOutUtc && booking.CheckInUtc < x.CheckOutUtc, ct);
     }
 
     private static bool MatchesDestination(string? accountNumber, string? subAccount, SePayWebhook request) =>

@@ -304,7 +304,7 @@ public sealed class Pay2SService(
                 !await HasOtherOpenIntentAsync(intent, now, ct))
             {
                 var applied = await DeLong.Web.Features.Cancellations.CancellationRecorder.ApplyAutomaticAsync(
-                    db, audit, intent.Booking, "Hết thời gian thanh toán, hệ thống tự hủy.", "PaymentExpired", ct);
+                    db, audit, intent.Booking, Pay2SPaymentLifecycle.ExpiryCancelReason, "PaymentExpired", ct);
                 if (applied is null) continue;
                 await voucherService.ReleaseReservedAsync(intent.BookingId, "Booking bị hủy do hết thời gian thanh toán.", ct);
                 cancelled.Add((intent.PropertyId, intent.BookingId, intent.Booking.RoomId));

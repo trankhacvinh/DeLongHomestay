@@ -82,6 +82,8 @@
 .admin-tabler .form-grid > label { display: grid; gap: .3rem; align-content: start; }
 .admin-tabler .check-row { display: inline-flex; align-items: center; gap: .45rem; color: #46544f; font-size: .875rem; }
 .admin-tabler .check-row input { width: 1rem !important; min-height: auto !important; }
+/* Ô tích nằm cùng dòng với chữ, kể cả khi đứng trực tiếp trong .form-grid. */
+.admin-tabler .form-grid > label.check-row { display: flex; align-items: center; gap: .45rem; }
 .admin-tabler .summary-box { padding: .75rem .9rem; border: 1px solid #d8e8e3; border-radius: 4px; background: var(--brand-50); }
 .admin-tabler .summary-line { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .admin-tabler .summary-line strong { color: var(--tblr-primary); font-size: 1.125rem; }

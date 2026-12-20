@@ -25,8 +25,10 @@ window.DeLongCustomerAutocomplete = {
                 create: value => ({ phone: value.trim(), name: '' }),
                 shouldLoad: query => query.trim().length >= 3,
                 render: {
-                    option: (item, escape) => `<div>${escape(item.phone)} — ${escape(item.name || 'Khách mới')}${item.propertyName ? ` · khách cũ ở ${escape(item.propertyName)}` : ''}${item.isBlocked ? (item.propertyName ? ' (đã chặn ở đó)' : ' · Đã chặn') : item.isActive === false ? ' · Hồ sơ đã ẩn' : ''}</div>`,
+                    // Chủ nhà muốn danh sách gợi ý chỉ hiện số điện thoại; tên vẫn tự điền vào ô Tên khách khi chọn.
+                    option: (item, escape) => `<div>${escape(item.phone)}${item.propertyName ? ` · khách cũ ở ${escape(item.propertyName)}` : ''}${item.isBlocked ? (item.propertyName ? ' (đã chặn ở đó)' : ' · Đã chặn') : item.isActive === false ? ' · Hồ sơ đã ẩn' : ''}</div>`,
                     item: (item, escape) => `<div>${escape(item.phone)}</div>`,
+                    option_create: (data, escape) => `<div class="create">Khách mới: <strong>${escape(data.input)}</strong></div>`,
                     no_results: () => '<div>Chưa có khách phù hợp. Tiếp tục nhập để tạo khách mới.</div>'
                 },
                 load: async function (query, callback) {

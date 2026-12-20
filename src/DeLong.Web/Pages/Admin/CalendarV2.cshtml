@@ -182,10 +182,10 @@
                     <div v-if="guestDetails.loading" class="admin-booking-details-loading">Đang tải email, số khách và CCCD…</div>
                     <div v-else-if="guestDetails.error" class="admin-booking-details-error"><strong>Không tải được thông tin người đặt.</strong><span>{{ guestDetails.error }}</span></div>
                     <template v-else>
-                        <div class="admin-booking-guest-grid">
-                            <div><span>Email</span><strong>{{ guestDetails.customerEmail || 'Không cung cấp' }}</strong></div>
-                            <div><span>Số khách</span><strong>{{ guestDetails.guestCount || 1 }} khách</strong></div>
-                        </div>
+                        <dl class="admin-booking-guest-list">
+                            <div><dt>Email</dt><dd>{{ guestDetails.customerEmail || 'Không cung cấp' }}</dd></div>
+                            <div><dt>Số khách</dt><dd>{{ guestDetails.guestCount || 1 }} khách</dd></div>
+                        </dl>
                         <div class="admin-booking-id-title"><strong>CCCD / giấy tờ tùy thân</strong><span>{{ guestDetails.documents.length }}/2 ảnh</span></div>
                         <div class="admin-booking-detail-id-grid">
                             <div class="admin-booking-detail-id" v-for="side in ['front', 'back']" v-bind:key="side"><strong>{{ side === 'front' ? 'Mặt trước' : 'Mặt sau' }}</strong><a v-if="hasIdentity(side)" v-bind:href="identityUrl(selectedBooking.id, side)" target="_blank" rel="noopener"><img v-bind:src="identityUrl(selectedBooking.id, side)" v-bind:alt="side === 'front' ? 'CCCD mặt trước' : 'CCCD mặt sau'" /></a><span v-else class="empty">Chưa có ảnh</span></div>

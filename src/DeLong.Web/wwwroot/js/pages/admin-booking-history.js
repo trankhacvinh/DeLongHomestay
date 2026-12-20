@@ -40,7 +40,7 @@ window.DeLongBookingHistory = {
         bookingHistoryAction(action) {
             return ({ Created:'Tạo đặt phòng', Updated:'Sửa đặt phòng', StatusChanged:'Đổi trạng thái', Moved:'Chuyển phòng / thời gian',
                 PaymentReceived:'Ghi nhận thanh toán', PaymentRefunded:'Hoàn tiền', PaymentVoided:'Vô hiệu giao dịch',
-                GuestDetailsUpdated:'Sửa thông tin người đặt', IdentityUpdated:'Cập nhật giấy tờ', IdentityRemoved:'Xóa giấy tờ', LatePaymentResolved:'Xử lý thanh toán đến muộn', AutoPaymentConfirmed:'Xác nhận từ thanh toán', PaymentExpired:'Hết hạn thanh toán' })[action] || action;
+                GuestDetailsUpdated:'Sửa thông tin người đặt', IdentityUpdated:'Cập nhật giấy tờ', IdentityRemoved:'Xóa giấy tờ', LatePaymentResolved:'Xử lý thanh toán đến muộn', LatePaymentAutoConfirmed:'Tiền đến muộn, tự xác nhận lại', AutoPaymentConfirmed:'Xác nhận từ thanh toán', PaymentExpired:'Hết hạn thanh toán' })[action] || action;
         },
         bookingHistoryChanges(row) {
             const parse = value => { try { return JSON.parse(value || '{}') || {}; } catch { return {}; } };
