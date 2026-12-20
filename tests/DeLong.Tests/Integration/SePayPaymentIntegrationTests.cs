@@ -266,6 +266,25 @@ public sealed class SePayPaymentIntegrationTests
         Assert.Equal(BookingStatus.Cancelled, f.Booking.Status);
     }
 
+    [PostgresFact]
+    [Trait("Category", "Integration")]
+    public async Task Transfer_after_release_but_before_expiry_worker_confirms_held_booking()
+    {
+        await using var f = await Fixture.Create();
+        var (created, _) = await f.Lifecycle.CreateIntentAsync(f.Property.Id, f.Booking.Id, true);
+        var intent = await f.Db.Pay2SPaymentIntents.SingleAsync(x => x.Id == created!.Id);
+        intent.ExpiresAtUtc = DateTime.UtcNow.AddSeconds(-68);
+        intent.ReleaseAtUtc = DateTime.UtcNow.AddSeconds(-8);
+        await f.Db.SaveChangesAsync();
+
+        Assert.Equal((200, "succeeded"), await f.Service.ReceiveAsync(f.Property.Id, f.Request(intent.OrderId), "Apikey " + Key, default));
+        await f.Lifecycle.ExpirePendingAsync();
+        await f.Db.Entry(f.Booking).ReloadAsync();
+        Assert.Equal(BookingStatus.Confirmed, f.Booking.Status);
+        Assert.Equal(VoucherRedemptionStatus.Redeemed, f.Redemption.Status);
+        Assert.False(await f.Db.PropertyNotifications.AnyAsync(x => x.BookingId == f.Booking.Id && x.Type == "pay2s-paid-after-expiry"));
+    }
+
     private static async Task<Pay2SPaymentIntent> ExpireAsync(Fixture f)
     {
         var (created, _) = await f.Lifecycle.CreateIntentAsync(f.Property.Id, f.Booking.Id, true);

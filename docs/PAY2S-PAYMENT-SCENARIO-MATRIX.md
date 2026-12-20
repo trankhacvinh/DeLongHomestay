@@ -110,6 +110,7 @@ Các mục 1–7 dưới đây đã được triển khai. Mục 8 còn phụ th
 1. **Tách chính sách hết hạn theo nguồn booking**:
    - Booking công khai: `ReleaseAt = PaymentExpiresAt + SettlementGraceMinutes`.
    - Booking nhân viên tạo QR: `ReleaseAt = PaymentExpiresAt`.
+   - Tiền về sau `ReleaseAt` nhưng worker chưa kịp hủy (booking còn `Held`, phòng vẫn khóa): xác nhận bình thường, không tính là `PaidAfterExpiry`.
 2. Khi booking bị nhân viên hủy, đóng intent nội bộ ngay; URL Pay2S cũ nếu vẫn trả tiền phải đi vào `PaidAfterExpiry`.
 3. Dùng transaction/concurrency guard cho cuộc đua giữa IPN, worker hết hạn và thao tác hủy booking.
 4. Vô hiệu hóa intent khi tổng tiền, phòng hoặc thời gian booking thay đổi; buộc tạo QR mới.
