@@ -187,12 +187,12 @@
                 <div><strong>Thông tin người đặt</strong><small>Email, số khách và giấy tờ khách đã cung cấp</small></div>
                 <span>${webBooking ? 'Đặt trên website' : escapeHtml(booking.source || 'Nhân viên đặt')}</span>
             </div>
-            <div class="admin-booking-guest-grid">
-                <div class="is-primary"><span>Họ tên</span><strong>${escapeHtml(booking.customerName || '—')}</strong></div>
-                <div class="is-primary"><span>Số điện thoại</span><strong class="admin-booking-phone">${escapeHtml(booking.customerPhone || '—')}</strong></div>
-                <div><span>Email</span><strong>${escapeHtml(details.customerEmail || 'Không cung cấp')}</strong></div>
-                <div><span>Số khách</span><strong>${Number(details.guestCount || 1)} khách</strong><small>Tối đa ${Number(details.maxGuests || 1)} khách/phòng</small></div>
-            </div>
+            <dl class="admin-booking-guest-list">
+                <div><dt>Họ tên</dt><dd>${escapeHtml(booking.customerName || '—')}</dd></div>
+                <div><dt>Số điện thoại</dt><dd class="admin-booking-phone">${escapeHtml(booking.customerPhone || '—')}</dd></div>
+                <div><dt>Email</dt><dd>${escapeHtml(details.customerEmail || 'Không cung cấp')}</dd></div>
+                <div><dt>Số khách</dt><dd>${Number(details.guestCount || 1)} khách <small>(tối đa ${Number(details.maxGuests || 1)} khách/phòng)</small></dd></div>
+            </dl>
             <div class="admin-booking-policy-state ${details.policyAccepted ? '' : 'is-staff'}">${escapeHtml(policyText)}</div>
             <div class="admin-booking-id-title"><strong>CCCD / giấy tờ tùy thân</strong><span>${documents.length}/2 ảnh</span></div>
             <div class="admin-booking-detail-id-grid">
