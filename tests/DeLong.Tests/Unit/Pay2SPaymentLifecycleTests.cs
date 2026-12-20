@@ -44,4 +44,13 @@ public sealed class Pay2SPaymentLifecycleTests
         Assert.True(Pay2SPaymentLifecycle.ShouldRelease(Pay2SPaymentIntentStatus.Pending, ReleaseAtUtc, ReleaseAtUtc));
         Assert.True(Pay2SPaymentLifecycle.IsSuccessfulPaymentLate(Pay2SPaymentIntentStatus.Expired, BookingStatus.Cancelled, ReleaseAtUtc, ReleaseAtUtc));
     }
+
+    [Fact]
+    public void Success_just_after_release_is_on_time_only_while_booking_still_holds_the_room()
+    {
+        var after = ReleaseAtUtc.AddSeconds(8);
+        Assert.False(Pay2SPaymentLifecycle.IsSuccessfulPaymentLate(Pay2SPaymentIntentStatus.Pending, BookingStatus.Held, after, ReleaseAtUtc));
+        Assert.True(Pay2SPaymentLifecycle.IsSuccessfulPaymentLate(Pay2SPaymentIntentStatus.Pending, BookingStatus.Requested, after, ReleaseAtUtc));
+        Assert.True(Pay2SPaymentLifecycle.IsSuccessfulPaymentLate(Pay2SPaymentIntentStatus.Expired, BookingStatus.Held, after, ReleaseAtUtc));
+    }
 }

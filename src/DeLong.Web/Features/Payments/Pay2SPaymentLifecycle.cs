@@ -25,6 +25,11 @@ public static class Pay2SPaymentLifecycle
     public static bool ShouldRelease(Pay2SPaymentIntentStatus status, DateTime nowUtc, DateTime releaseAtUtc) =>
         status == Pay2SPaymentIntentStatus.Pending && nowUtc >= releaseAtUtc;
 
+    /// <summary>
+    /// Tiền về sau giờ mở phòng nhưng tiến trình hết hạn (15 giây/lần) chưa kịp đóng phiên: booking vẫn
+    /// Giữ phòng nên phòng chưa bị nhả cho ai, coi như đúng hạn. Chỉ Held (Requested không chiếm phòng).
+    /// </summary>
     public static bool IsSuccessfulPaymentLate(Pay2SPaymentIntentStatus status, BookingStatus bookingStatus, DateTime nowUtc, DateTime releaseAtUtc) =>
-        status == Pay2SPaymentIntentStatus.Expired || bookingStatus == BookingStatus.Cancelled || nowUtc >= releaseAtUtc;
+        status == Pay2SPaymentIntentStatus.Expired || bookingStatus == BookingStatus.Cancelled ||
+        nowUtc >= releaseAtUtc && !(status is Pay2SPaymentIntentStatus.Pending or Pay2SPaymentIntentStatus.Failed && bookingStatus == BookingStatus.Held);
 }
