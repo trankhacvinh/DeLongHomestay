@@ -131,12 +131,8 @@ public sealed class SePayService(AppDbContext db, SePaySettingsService settings,
         }
         var now = DateTime.UtcNow;
         var expiredBeforePayment = intent!.Status == Pay2SPaymentIntentStatus.Expired;
-        // Tiền đúng số về sau giờ mở phòng nhưng tiến trình hết hạn (chạy 15 giây/lần) chưa kịp đóng phiên:
-        // booking vẫn đang giữ phòng, chưa ai chiếm được phòng, nên xử lý như thanh toán đúng hạn.
-        var stillHolding = intent!.Status is Pay2SPaymentIntentStatus.Pending or Pay2SPaymentIntentStatus.Failed &&
-            intent.Booking.Status is BookingStatus.Requested or BookingStatus.Held;
-        var late = !stillHolding && (Pay2SPaymentLifecycle.IsSuccessfulPaymentLate(intent!.Status, intent.Booking.Status, now, intent.ReleaseAtUtc) ||
-            intent.Booking.Status is BookingStatus.Completed or BookingStatus.NoShow);
+        var late = Pay2SPaymentLifecycle.IsSuccessfulPaymentLate(intent!.Status, intent.Booking.Status, now, intent.ReleaseAtUtc) ||
+            intent.Booking.Status is BookingStatus.Completed or BookingStatus.NoShow;
         var payment = new Payment
         {
             PropertyId = propertyId, BookingId = intent.BookingId, Type = PaymentType.Receipt,
