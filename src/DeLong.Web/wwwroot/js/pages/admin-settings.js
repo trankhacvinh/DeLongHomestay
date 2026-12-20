@@ -122,7 +122,7 @@
                 return `/admin/settings?propertyId=${encodeURIComponent(id)}&tab=pay2s`;
             },
             sepayOutcome(value) {
-                return ({ succeeded: 'Đã ghi nhận', paid_after_expiry: 'Tiền đến muộn', amount_mismatch: 'Lệch số tiền', unmatched_code: 'Chưa khớp mã', additional_transfer: 'Chuyển thêm lần nữa' })[value] || value;
+                return ({ succeeded: 'Đã ghi nhận', paid_after_expiry: 'Tiền đến muộn', paid_after_expiry_restored: 'Tiền đến muộn · tự xác nhận lại', amount_mismatch: 'Lệch số tiền', unmatched_code: 'Chưa khớp mã', additional_transfer: 'Chuyển thêm lần nữa' })[value] || value;
             },
             selectTab(tab) {
                 if (!['rooms', 'housekeeping', 'booking', 'customer-accounts', 'pay2s', 'notifications', 'residence'].includes(tab)) return;

@@ -210,6 +210,75 @@ public sealed class SePayPaymentIntegrationTests
 
     [PostgresFact]
     [Trait("Category", "Integration")]
+    public async Task Late_transfer_restores_expired_booking_when_room_is_still_free()
+    {
+        await using var f = await Fixture.Create();
+        f.Db.VoucherRedemptions.Remove(f.Redemption);
+        await f.Db.SaveChangesAsync();
+        var intent = await ExpireAsync(f);
+        Assert.Equal(BookingStatus.Cancelled, f.Booking.Status);
+
+        Assert.Equal((200, "paid_after_expiry_restored"), await f.Service.ReceiveAsync(f.Property.Id, f.Request(intent.OrderId), "Apikey " + Key, default));
+        await f.Db.Entry(f.Booking).ReloadAsync();
+        await f.Db.Entry(intent).ReloadAsync();
+        Assert.Equal(BookingStatus.Confirmed, f.Booking.Status);
+        Assert.Equal(Pay2SPaymentLifecycle.AutoConfirmedResolution, intent.LatePaymentResolution);
+        Assert.NotNull(intent.LatePaymentResolvedAtUtc);
+        Assert.False(await f.Db.BookingCancellations.AnyAsync(x => x.BookingId == f.Booking.Id && x.RestoredAtUtc == null));
+        Assert.False(await f.Db.PropertyNotifications.AnyAsync(x => x.BookingId == f.Booking.Id && x.Type == "pay2s-paid-after-expiry"));
+    }
+
+    [PostgresFact]
+    [Trait("Category", "Integration")]
+    public async Task Late_transfer_keeps_booking_cancelled_when_room_was_rebooked()
+    {
+        await using var f = await Fixture.Create();
+        f.Db.VoucherRedemptions.Remove(f.Redemption);
+        await f.Db.SaveChangesAsync();
+        var intent = await ExpireAsync(f);
+        f.Db.Add(new Booking
+        {
+            PropertyId = f.Property.Id, RoomId = f.Booking.RoomId, CustomerId = f.Booking.CustomerId, Code = "N" + Guid.NewGuid().ToString("N")[..9],
+            CheckInUtc = f.Booking.CheckInUtc.AddHours(1), CheckOutUtc = f.Booking.CheckOutUtc.AddHours(1), Status = BookingStatus.Confirmed, RoomAmount = 100000
+        });
+        await f.Db.SaveChangesAsync();
+
+        Assert.Equal((200, "paid_after_expiry"), await f.Service.ReceiveAsync(f.Property.Id, f.Request(intent.OrderId), "Apikey " + Key, default));
+        await f.Db.Entry(f.Booking).ReloadAsync();
+        Assert.Equal(BookingStatus.Cancelled, f.Booking.Status);
+        Assert.True(await f.Db.PropertyNotifications.AnyAsync(x => x.BookingId == f.Booking.Id && x.Type == "pay2s-paid-after-expiry"));
+    }
+
+    [PostgresFact]
+    [Trait("Category", "Integration")]
+    public async Task Late_transfer_does_not_restore_a_booking_staff_cancelled()
+    {
+        await using var f = await Fixture.Create();
+        f.Db.VoucherRedemptions.Remove(f.Redemption);
+        await f.Db.SaveChangesAsync();
+        var intent = await ExpireAsync(f);
+        var record = await f.Db.BookingCancellations.SingleAsync(x => x.BookingId == f.Booking.Id);
+        record.Reason = "Khách gọi điện hủy";
+        await f.Db.SaveChangesAsync();
+
+        Assert.Equal((200, "paid_after_expiry"), await f.Service.ReceiveAsync(f.Property.Id, f.Request(intent.OrderId), "Apikey " + Key, default));
+        await f.Db.Entry(f.Booking).ReloadAsync();
+        Assert.Equal(BookingStatus.Cancelled, f.Booking.Status);
+    }
+
+    private static async Task<Pay2SPaymentIntent> ExpireAsync(Fixture f)
+    {
+        var (created, _) = await f.Lifecycle.CreateIntentAsync(f.Property.Id, f.Booking.Id, true);
+        var intent = await f.Db.Pay2SPaymentIntents.SingleAsync(x => x.Id == created!.Id);
+        intent.ExpiresAtUtc = DateTime.UtcNow.AddMinutes(-5);
+        intent.ReleaseAtUtc = DateTime.UtcNow.AddMinutes(-1);
+        await f.Db.SaveChangesAsync();
+        await f.Lifecycle.ExpirePendingAsync();
+        return intent;
+    }
+
+    [PostgresFact]
+    [Trait("Category", "Integration")]
     public async Task Old_session_remains_verifiable_after_profile_is_disabled_and_rotated()
     {
         await using var f = await Fixture.Create();
