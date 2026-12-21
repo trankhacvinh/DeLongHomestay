@@ -17,6 +17,10 @@ public sealed class Voucher : EntityBase
     public int? TotalUsageLimit { get; set; }
     public int? PerCustomerUsageLimit { get; set; }
 
+    // A site with several branches (The Chilling) shows every branch's rooms: a shared voucher is
+    // accepted for rooms of every active branch, with one usage count.
+    public bool AppliesToAllBranches { get; set; }
+
     public Guid? CustomerId { get; set; }
     public Customer? Customer { get; set; }
 

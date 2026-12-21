@@ -57,13 +57,13 @@ public sealed class VoucherService(
         Guid voucherId,
         CancellationToken cancellationToken = default) =>
         await db.VoucherRedemptions.AsNoTracking()
-            .Where(x => x.PropertyId == propertyId && x.VoucherId == voucherId)
+            .Where(x => x.Voucher.PropertyId == propertyId && x.VoucherId == voucherId)
             .OrderByDescending(x => x.CreatedAtUtc)
             .Select(x => new VoucherRedemptionDto(
                 x.Id, x.BookingId, x.Booking.Code, x.Booking.Status, x.CustomerId, x.Customer.Name, x.Customer.Phone,
                 x.VoucherCode, x.DiscountPercent, x.EligibleRoomAmount, x.DiscountAmount,
                 x.BookingScope, x.Status, x.ReservedAtUtc, x.RedeemedAtUtc, x.ReleasedAtUtc,
-                x.RestoredAtUtc, x.ResolutionReason))
+                x.RestoredAtUtc, x.ResolutionReason, x.Property.Name))
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<VoucherEmailDeliveryDto>> GetEmailHistoryAsync(
@@ -98,6 +98,7 @@ public sealed class VoucherService(
             EndsAtUtc = EnsureUtc(request.EndsAtUtc),
             TotalUsageLimit = request.TotalUsageLimit,
             PerCustomerUsageLimit = request.PerCustomerUsageLimit,
+            AppliesToAllBranches = request.AppliesToAllBranches,
             CustomerId = request.CustomerId,
             Status = request.Status,
             CreatedByUserId = actorUserId,
@@ -141,6 +142,7 @@ public sealed class VoucherService(
         voucher.EndsAtUtc = EnsureUtc(request.EndsAtUtc);
         voucher.TotalUsageLimit = request.TotalUsageLimit;
         voucher.PerCustomerUsageLimit = request.PerCustomerUsageLimit;
+        voucher.AppliesToAllBranches = request.AppliesToAllBranches;
         voucher.CustomerId = request.CustomerId;
         voucher.Status = request.Status;
         voucher.UpdatedByUserId = actorUserId;
@@ -196,10 +198,19 @@ public sealed class VoucherService(
         try
         {
             var normalizedCode = NormalizeCode(rawCode);
-            var voucher = await db.Vouchers
-                .FromSqlInterpolated($"SELECT * FROM vouchers WHERE property_id = {propertyId} AND normalized_code = {normalizedCode} FOR UPDATE")
-                .SingleOrDefaultAsync(cancellationToken);
-            if (voucher is null) return await RollbackErrorAsync(ownedTransaction, "voucher_not_found", "Mã voucher không tồn tại.", cancellationToken);
+            // The branch's own code wins; otherwise a code shared with every branch is used.
+            var voucher = (await db.Vouchers
+                .FromSqlInterpolated($@"SELECT v.* FROM vouchers v JOIN properties p ON p.id = v.property_id
+                    WHERE v.normalized_code = {normalizedCode}
+                      AND (v.property_id = {propertyId} OR (v.applies_to_all_branches AND p.is_active))
+                    ORDER BY (v.property_id = {propertyId}) DESC, v.created_at_utc
+                    LIMIT 1 FOR UPDATE OF v")
+                .ToListAsync(cancellationToken)).FirstOrDefault();
+            if (voucher is null)
+            {
+                var notFound = await VoucherNotFoundAsync(propertyId, normalizedCode, cancellationToken);
+                return await RollbackErrorAsync(ownedTransaction, notFound.Code, notFound.Message, cancellationToken);
+            }
 
             var booking = await db.Bookings
                 .Include(x => x.RateSegments).ThenInclude(x => x.RoomRate)
@@ -212,7 +223,9 @@ public sealed class VoucherService(
                 return await RollbackErrorAsync(ownedTransaction, "voucher_stacking_not_allowed", "Booking đã có khoản giảm giá khác.", cancellationToken);
 
             var scope = ResolveBookingScope(booking);
-            var error = await ValidateVoucherAsync(voucher, booking.CustomerId, scope, DateTime.UtcNow, cancellationToken);
+            var customerPhone = await db.Customers.AsNoTracking().Where(x => x.Id == booking.CustomerId)
+                .Select(x => x.NormalizedPhone).SingleOrDefaultAsync(cancellationToken);
+            var error = await ValidateVoucherAsync(voucher, booking.CustomerId, scope, DateTime.UtcNow, cancellationToken, customerPhone);
             if (error is not null) return await RollbackErrorAsync(ownedTransaction, error.Code, error.Message, cancellationToken);
 
             var discount = CalculateDiscount(booking.RoomAmount, voucher.DiscountPercent);
@@ -279,7 +292,7 @@ public sealed class VoucherService(
         if (string.IsNullOrWhiteSpace(reason)) return new("restore_reason_required", "Vui lòng nhập lý do hoàn lại lượt voucher.");
         var redemption = await db.VoucherRedemptions
             .Include(x => x.Booking)
-            .SingleOrDefaultAsync(x => x.PropertyId == propertyId && x.Id == redemptionId, cancellationToken);
+            .SingleOrDefaultAsync(x => (x.PropertyId == propertyId || x.Voucher.PropertyId == propertyId) && x.Id == redemptionId, cancellationToken);
         if (redemption is null) return new("redemption_not_found", "Không tìm thấy lượt sử dụng voucher.");
         if (redemption.Status != VoucherRedemptionStatus.Redeemed)
             return new("redemption_not_redeemed", "Chỉ lượt voucher đã sử dụng mới có thể hoàn lại.");
@@ -367,10 +380,14 @@ public sealed class VoucherService(
         }
         var scope = ResolveSelectionScope(selected.Select(x => x.Type).ToList(), pricingRules);
         var customerId = await ResolveCustomerIdAsync(propertyId, request.CustomerPhone, cancellationToken);
-        var voucher = await db.Vouchers.AsNoTracking().SingleOrDefaultAsync(
-            x => x.PropertyId == propertyId && x.NormalizedCode == normalizedCode, cancellationToken);
-        if (voucher is null) return (null, new("voucher_not_found", "Mã voucher không tồn tại."));
-        var validation = await ValidateVoucherAsync(voucher, customerId, scope, DateTime.UtcNow, cancellationToken);
+        var voucher = await db.Vouchers.AsNoTracking()
+            .Where(x => x.NormalizedCode == normalizedCode &&
+                        (x.PropertyId == propertyId || (x.AppliesToAllBranches && x.Property.IsActive)))
+            .OrderByDescending(x => x.PropertyId == propertyId).ThenBy(x => x.CreatedAtUtc)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (voucher is null) return (null, await VoucherNotFoundAsync(propertyId, normalizedCode, cancellationToken));
+        var validation = await ValidateVoucherAsync(voucher, customerId, scope, DateTime.UtcNow, cancellationToken,
+            CustomerService.NormalizePhone(request.CustomerPhone));
         if (validation is not null) return (null, validation);
         var discount = CalculateDiscount(roomAmount, voucher.DiscountPercent);
         return (new PublicVoucherPreviewResult(
@@ -432,7 +449,8 @@ public sealed class VoucherService(
         Guid customerId,
         VoucherApplicability scope,
         DateTime nowUtc,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? normalizedPhone = null)
     {
         if (voucher.Status != VoucherStatus.Active)
             return new("voucher_inactive", voucher.Status == VoucherStatus.Paused ? "Voucher đang tạm dừng." : "Voucher chưa hoạt động.");
@@ -453,8 +471,11 @@ public sealed class VoucherService(
         }
         if (voucher.PerCustomerUsageLimit.HasValue)
         {
+            // Customers are stored per branch, so a shared voucher counts the guest by phone number.
+            var byPhone = voucher.AppliesToAllBranches && !string.IsNullOrEmpty(normalizedPhone) && normalizedPhone.Length >= 8;
             var usedByCustomer = await db.VoucherRedemptions.AsNoTracking().CountAsync(
-                x => x.VoucherId == voucher.Id && x.CustomerId == customerId &&
+                x => x.VoucherId == voucher.Id &&
+                     (byPhone ? x.Customer.NormalizedPhone == normalizedPhone : x.CustomerId == customerId) &&
                      (x.Status == VoucherRedemptionStatus.Reserved || x.Status == VoucherRedemptionStatus.Redeemed),
                 cancellationToken);
             if (usedByCustomer >= voucher.PerCustomerUsageLimit.Value)
@@ -490,6 +511,15 @@ public sealed class VoucherService(
                 x.PropertyId == propertyId && x.NormalizedCode == NormalizeCode(code) &&
                 (!existingId.HasValue || x.Id != existingId.Value), cancellationToken))
             return (code, new("voucher_code_exists", "Mã voucher đã tồn tại trong cơ sở này."));
+        if (request.AppliesToAllBranches && request.CustomerId.HasValue)
+            return (code, new("voucher_all_branches_customer", "Voucher dùng cho mọi chi nhánh không thể gắn riêng cho một khách. Hãy chọn Mã dùng chung."));
+        // A code typed by a guest must lead to one voucher: a shared code cannot also exist in another branch.
+        var clash = await db.Vouchers.AsNoTracking()
+            .Where(x => x.PropertyId != propertyId && x.NormalizedCode == NormalizeCode(code) &&
+                        x.Status != VoucherStatus.Archived && (request.AppliesToAllBranches || x.AppliesToAllBranches))
+            .Select(x => x.Property.Name).FirstOrDefaultAsync(cancellationToken);
+        if (clash is not null)
+            return (code, new("voucher_code_exists_other_branch", $"Mã này đã có ở {clash}. Voucher dùng cho mọi chi nhánh cần mã không trùng ở chi nhánh khác."));
         return (code, null);
     }
 
@@ -533,8 +563,9 @@ public sealed class VoucherService(
 
     private static IQueryable<VoucherDto> Project(IQueryable<Voucher> query) =>
         query.Select(x => new VoucherDto(
-            x.Id, x.PropertyId, x.Code, x.Description, x.DiscountPercent, x.AppliesTo,
+            x.Id, x.PropertyId, x.Property.Name, x.Code, x.Description, x.DiscountPercent, x.AppliesTo,
             x.StartsAtUtc, x.EndsAtUtc, x.TotalUsageLimit, x.PerCustomerUsageLimit,
+            x.AppliesToAllBranches,
             x.CustomerId, x.Customer == null ? null : x.Customer.Name,
             x.Customer == null ? null : x.Customer.Phone,
             x.Customer == null ? null : x.Customer.Email,
@@ -562,6 +593,20 @@ public sealed class VoucherService(
 
     private static decimal CalculateDiscount(decimal roomAmount, decimal percent) =>
         Math.Min(roomAmount, decimal.Round(roomAmount * percent / 100m, 0, MidpointRounding.AwayFromZero));
+
+    // Vouchers belong to one branch. A site with several branches (The Chilling) shows every branch's
+    // rooms, so a code made in branch A typed for a room of branch B used to say "không tồn tại".
+    private async Task<VoucherOperationError> VoucherNotFoundAsync(Guid propertyId, string normalizedCode, CancellationToken cancellationToken)
+    {
+        var otherBranch = await db.Vouchers.AsNoTracking()
+            .Where(x => x.PropertyId != propertyId && x.NormalizedCode == normalizedCode && x.Property.IsActive)
+            .OrderBy(x => x.Property.Name)
+            .Select(x => x.Property.Name)
+            .FirstOrDefaultAsync(cancellationToken);
+        return otherBranch is null
+            ? new("voucher_not_found", "Mã voucher không tồn tại.")
+            : new("voucher_other_branch", $"Mã voucher này chỉ dùng cho phòng của {otherBranch}, không áp dụng cho phòng bạn đang chọn.");
+    }
 
     public static string NormalizeCode(string? value) =>
         string.IsNullOrWhiteSpace(value)
@@ -595,7 +640,7 @@ public sealed class VoucherService(
     {
         voucher.Id, voucher.Code, voucher.Description, voucher.DiscountPercent,
         AppliesTo = voucher.AppliesTo.ToString(), voucher.StartsAtUtc, voucher.EndsAtUtc,
-        voucher.TotalUsageLimit, voucher.PerCustomerUsageLimit, voucher.CustomerId,
+        voucher.TotalUsageLimit, voucher.PerCustomerUsageLimit, voucher.AppliesToAllBranches, voucher.CustomerId,
         Status = voucher.Status.ToString()
     };
 }

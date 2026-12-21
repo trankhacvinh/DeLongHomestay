@@ -5448,6 +5448,10 @@ namespace DeLong.Web.Data.Migrations
                         .HasColumnType("character varying(80)")
                         .HasColumnName("applies_to");
 
+                    b.Property<bool>("AppliesToAllBranches")
+                        .HasColumnType("boolean")
+                        .HasColumnName("applies_to_all_branches");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -5521,6 +5525,10 @@ namespace DeLong.Web.Data.Migrations
 
                     b.HasIndex("CustomerId")
                         .HasDatabaseName("i_x_vouchers_customer_id");
+
+                    b.HasIndex("NormalizedCode")
+                        .HasDatabaseName("i_x_vouchers_normalized_code")
+                        .HasFilter("applies_to_all_branches");
 
                     b.HasIndex("PropertyId", "NormalizedCode")
                         .IsUnique()
