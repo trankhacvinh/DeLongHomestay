@@ -5,6 +5,7 @@ namespace DeLong.Web.Features.Vouchers;
 public sealed record VoucherDto(
     Guid Id,
     Guid PropertyId,
+    string PropertyName,
     string Code,
     string? Description,
     decimal DiscountPercent,
@@ -13,6 +14,7 @@ public sealed record VoucherDto(
     DateTime EndsAtUtc,
     int? TotalUsageLimit,
     int? PerCustomerUsageLimit,
+    bool AppliesToAllBranches,
     Guid? CustomerId,
     string? CustomerName,
     string? CustomerPhone,
@@ -42,7 +44,8 @@ public sealed record VoucherRedemptionDto(
     DateTime? RedeemedAtUtc,
     DateTime? ReleasedAtUtc,
     DateTime? RestoredAtUtc,
-    string? ResolutionReason);
+    string? ResolutionReason,
+    string PropertyName);
 
 public sealed record VoucherEmailDeliveryDto(
     Guid Id,
@@ -62,6 +65,7 @@ public sealed class SaveVoucherRequest
     public DateTime EndsAtUtc { get; init; }
     public int? TotalUsageLimit { get; init; }
     public int? PerCustomerUsageLimit { get; init; }
+    public bool AppliesToAllBranches { get; init; }
     public Guid? CustomerId { get; init; }
     public VoucherStatus Status { get; init; }
 }

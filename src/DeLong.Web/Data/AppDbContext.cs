@@ -474,6 +474,7 @@ public sealed class AppDbContext
         {
             entity.HasIndex(x => new { x.PropertyId, x.NormalizedCode }).IsUnique();
             entity.HasIndex(x => new { x.PropertyId, x.Status, x.StartsAtUtc, x.EndsAtUtc });
+            entity.HasIndex(x => x.NormalizedCode).HasFilter("applies_to_all_branches");
             entity.Property(x => x.Code).HasMaxLength(50).IsRequired();
             entity.Property(x => x.NormalizedCode).HasMaxLength(50).IsRequired();
             entity.Property(x => x.Description).HasMaxLength(1000);

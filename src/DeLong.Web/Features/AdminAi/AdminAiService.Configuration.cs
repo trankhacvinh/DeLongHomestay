@@ -359,7 +359,7 @@ public sealed partial class AdminAiService
     {
         Code = v.Code, Description = v.Description, DiscountPercent = v.DiscountPercent, AppliesTo = v.AppliesTo,
         StartsAtUtc = v.StartsAtUtc, EndsAtUtc = v.EndsAtUtc, TotalUsageLimit = v.TotalUsageLimit,
-        PerCustomerUsageLimit = v.PerCustomerUsageLimit, CustomerId = v.CustomerId, Status = v.Status
+        PerCustomerUsageLimit = v.PerCustomerUsageLimit, AppliesToAllBranches = v.AppliesToAllBranches, CustomerId = v.CustomerId, Status = v.Status
     }, Json);
     private static JsonElement DaySnapshot(SpecialPricingDay d) => JsonSerializer.SerializeToElement(new SaveSpecialPricingDayRequest(
         d.StartDate, d.EndDate, d.Name, d.Category, d.BasePriceProfile, d.SurchargePercent, d.BookingMode, d.AllowThreeSlotCombo, d.Note, d.IsActive), Json);

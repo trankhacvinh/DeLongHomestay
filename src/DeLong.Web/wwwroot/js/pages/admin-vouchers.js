@@ -15,7 +15,7 @@
             code: '', description: '', discountPercent: 10,
             startsAtLocal: zonedInput(now, propertyTimeZone), endsAtLocal: zonedInput(end, propertyTimeZone),
             timeSlot: true, overnight: true, fullDay: true,
-            totalUsageLimit: null, perCustomerUsageLimit: 1,
+            totalUsageLimit: null, perCustomerUsageLimit: 1, appliesToAllBranches: false,
             customerIds: [], status: 1
         };
     };
@@ -178,6 +178,7 @@
                     timeSlot: (Number(voucher.appliesTo) & 1) === 1, overnight: (Number(voucher.appliesTo) & 2) === 2,
                     fullDay: (Number(voucher.appliesTo) & 4) === 4,
                     totalUsageLimit: voucher.totalUsageLimit, perCustomerUsageLimit: voucher.perCustomerUsageLimit,
+                    appliesToAllBranches: !!voucher.appliesToAllBranches,
                     customerIds: voucher.customerId ? [voucher.customerId] : [], status: Number(voucher.status)
                 };
                 this.customerSearch = '';
@@ -198,11 +199,13 @@
                 else if (this.editor.mode === 'edit') current.splice(0, current.length, customerId);
                 else current.push(customerId);
                 this.form.customerIds = current;
+                if (current.length) this.form.appliesToAllBranches = false;
             },
             clearCustomers() { this.form.customerIds = []; this.customerPickerOpen = false; },
             selectFilteredCustomers() {
                 if (this.editor.mode !== 'create') return;
                 this.form.customerIds = Array.from(new Set([...(this.form.customerIds || []), ...this.filteredCustomers.map(customer => customer.id)]));
+                if (this.form.customerIds.length) this.form.appliesToAllBranches = false;
             },
             batchCode(baseCode, index, count) {
                 const width = Math.max(2, String(count).length);
@@ -220,6 +223,7 @@
                     endsAtUtc: zonedToIso(this.form.endsAtLocal, this.timeZoneId),
                     totalUsageLimit: this.form.totalUsageLimit ? Number(this.form.totalUsageLimit) : null,
                     perCustomerUsageLimit: this.form.perCustomerUsageLimit ? Number(this.form.perCustomerUsageLimit) : null,
+                    appliesToAllBranches: !!this.form.appliesToAllBranches,
                     customerId: customerId || null,
                     status: Number(this.form.status)
                 };

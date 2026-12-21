@@ -155,6 +155,62 @@ public sealed class VoucherConcurrencyTests
 
     [Fact]
     [Trait("Category", "Integration")]
+    public async Task Voucher_shared_with_all_branches_applies_to_other_branch_and_counts_guest_by_phone()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("DELONG_TEST_CONNECTION");
+        if (string.IsNullOrWhiteSpace(connectionString)) return;
+
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connectionString).Options);
+        await db.Database.MigrateAsync();
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var branchA = new Property { Code = $"VSA-{suffix}", Name = $"Chi nhánh A {suffix}", TimeZoneId = "Asia/Ho_Chi_Minh" };
+        var branchB = new Property { Code = $"VSB-{suffix}", Name = $"Chi nhánh B {suffix}", TimeZoneId = "Asia/Ho_Chi_Minh" };
+        var roomA = new Room { Property = branchA, Code = $"RA-{suffix}", Name = "Phòng A" };
+        var roomB = new Room { Property = branchB, Code = $"RB-{suffix}", Name = "Phòng B" };
+        var phone = $"0905{Random.Shared.Next(100000, 999999)}";
+        var guestInB = Customer(branchB, phone, "Khách ở B");
+        var sameGuestInA = Customer(branchA, phone, "Khách ở A");
+        var bookingB = Booking(branchB, roomB, guestInB, $"BK-VSB-{suffix}", new DateTime(2026, 12, 2, 1, 0, 0, DateTimeKind.Utc));
+        var bookingA = Booking(branchA, roomA, sameGuestInA, $"BK-VSA-{suffix}", new DateTime(2026, 12, 3, 1, 0, 0, DateTimeKind.Utc));
+        db.AddRange(branchA, branchB, roomA, roomB, guestInB, sameGuestInA, bookingA, bookingB);
+        await db.SaveChangesAsync();
+
+        var service = CreateService(db);
+        var code = $"ALL-{suffix}".ToUpperInvariant();
+        var request = new SaveVoucherRequest
+        {
+            Code = code, DiscountPercent = 10m, AppliesTo = VoucherApplicability.TimeSlot,
+            StartsAtUtc = DateTime.UtcNow.AddDays(-1), EndsAtUtc = DateTime.UtcNow.AddDays(10),
+            PerCustomerUsageLimit = 1, AppliesToAllBranches = true, Status = VoucherStatus.Active
+        };
+        var (created, createError) = await service.CreateAsync(branchA.Id, request, null);
+        Assert.Null(createError);
+        Assert.True(created!.AppliesToAllBranches);
+        Assert.Equal(branchA.Name, created.PropertyName);
+
+        // The same code cannot be made again in branch B while A shares it.
+        var (_, clash) = await service.CreateAsync(branchB.Id, new SaveVoucherRequest
+        {
+            Code = code, DiscountPercent = 5m, AppliesTo = VoucherApplicability.TimeSlot,
+            StartsAtUtc = DateTime.UtcNow.AddDays(-1), EndsAtUtc = DateTime.UtcNow.AddDays(10), Status = VoucherStatus.Active
+        }, null);
+        Assert.Equal("voucher_code_exists_other_branch", clash?.Code);
+
+        var (applied, applyError) = await service.ReserveForBookingAsync(branchB.Id, bookingB.Id, code, null);
+        Assert.Null(applyError);
+        Assert.Equal(created.Id, applied!.VoucherId);
+
+        // Same phone in branch A is the same guest: the per-guest limit of 1 is already used.
+        var (_, limit) = await service.ReserveForBookingAsync(branchA.Id, bookingA.Id, code, null);
+        Assert.Equal("voucher_customer_limit_reached", limit?.Code);
+
+        var history = await service.GetHistoryAsync(branchA.Id, created.Id);
+        Assert.Equal(branchB.Name, Assert.Single(history).PropertyName);
+        Assert.Equal(1, (await service.GetAsync(branchA.Id, created.Id))!.ReservedCount);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public async Task Two_bookings_competing_for_last_voucher_usage_allow_only_one_reservation()
     {
         var connectionString = Environment.GetEnvironmentVariable("DELONG_TEST_CONNECTION");
