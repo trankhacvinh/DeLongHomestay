@@ -348,13 +348,29 @@
         card.querySelector('[data-capture-id]').addEventListener('click', () => cameraInput.click());
         card.querySelector('[data-browse-id]').addEventListener('click', () => libraryInput.click());
         card.querySelector('[data-browse-preview]').addEventListener('click', () => libraryInput.click());
-        const selectFile = input => {
-            const file = input.files?.[0] || null;
-            if (file && file.size > 60 * 1024 * 1024) {
+        const selectFile = async input => {
+            const picked = input.files?.[0] || null;
+            if (picked && picked.size > 60 * 1024 * 1024) {
                 window.alert('Mỗi ảnh CCCD tối đa 60 MB.');
                 input.value = '';
                 return;
             }
+            const pick = String(Number(card.dataset.pick || 0) + 1);
+            card.dataset.pick = pick;
+            let file = picked;
+            try {
+                // Read the photo now: Android may revoke access to it later (see keepReadable).
+                if (picked && window.DeLongImageUpload.keepReadable) file = await window.DeLongImageUpload.keepReadable(picked);
+            } catch (error) {
+                if (card.dataset.pick !== pick) return;
+                input.value = '';
+                setDocument(side, null, card);
+                const message = card.querySelector('[data-id-message]');
+                message.hidden = false; message.textContent = error.message; message.classList.add('is-error');
+                return;
+            }
+            if (card.dataset.pick !== pick) return;
+            input.value = '';
             setDocument(side, file, card);
         };
         cameraInput.addEventListener('change', () => selectFile(cameraInput));
@@ -363,6 +379,7 @@
             event.stopPropagation();
             cameraInput.value = '';
             libraryInput.value = '';
+            card.dataset.pick = String(Number(card.dataset.pick || 0) + 1);
             setDocument(side, null, card);
         });
         return card;

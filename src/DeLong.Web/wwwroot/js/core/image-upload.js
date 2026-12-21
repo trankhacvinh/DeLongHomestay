@@ -9,6 +9,23 @@
     const processingMessage = 'Xử lý ảnh mất quá lâu. Vui lòng chụp lại hoặc chọn ảnh khác.';
     function check(job) { if (job.stopped) throw new Error(processingMessage); }
 
+    // Android Chrome hands the page a reference to the photo (content URI), not its bytes. When the
+    // phone withdraws read access (photo picked from Google Photos/Drive, another picker opened, the
+    // tab sent to background), every read throws NotReadableError, whose English text guests saw.
+    const unreadableMessage = 'Điện thoại không cho đọc ảnh vừa chọn. Vui lòng bấm "Chụp ảnh", hoặc lưu ảnh về máy rồi chọn lại.';
+    function isUnreadable(error) { return ['NotReadableError', 'NotFoundError', 'NotAllowedError', 'SecurityError'].includes(error?.name); }
+    function friendly(error) { return isUnreadable(error) ? new Error(unreadableMessage) : error; }
+
+    // Copy the picked photo into memory right away, while the browser can still read it, so later
+    // steps (compress, upload, hand-off) never go back to the phone's file.
+    async function keepReadable(file) {
+        if (!file) return file;
+        try {
+            const buffer = await file.arrayBuffer();
+            return new File([buffer], file.name || 'anh.jpg', { type: file.type, lastModified: file.lastModified });
+        } catch (error) { throw friendly(error); }
+    }
+
     async function dimensions(file) {
         const buffer = await file.slice(0, 256 * 1024).arrayBuffer();
         const data = new DataView(buffer);
@@ -158,7 +175,7 @@
                 const timeout = new Promise((_, reject) => { timer = setTimeout(() => {
                     job.stopped = true; for (const cleanup of job.cleanup) cleanup(); job.cleanup.clear(); reject(new Error(processingMessage));
                 }, 20000); });
-                return Promise.race([optimize(file, settings, job), timeout, cancelled]).finally(() => clearTimeout(timer));
+                return Promise.race([optimize(file, settings, job).catch(error => { throw friendly(error); }), timeout, cancelled]).finally(() => clearTimeout(timer));
             });
             processing = task.catch(() => {});
             const result = Promise.race([task, cancelled]);
@@ -184,5 +201,5 @@
     }
 
     function discardFile(file) { const entries=preparedFiles.get(file);if(!entries)return;for(const result of entries.values())result.cancel?.();preparedFiles.delete(file); }
-    global.DeLongImageUpload = { prepareForm, prepareFile, discardFile };
+    global.DeLongImageUpload = { prepareForm, prepareFile, discardFile, keepReadable };
 })(window);
