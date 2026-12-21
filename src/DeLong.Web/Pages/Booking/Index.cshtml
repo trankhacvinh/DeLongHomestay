@@ -18,8 +18,11 @@
 }
 else
 {
+@* Keep the page data outside the Vue root: Vue drops <script> tags inside the element it mounts, and
+   public-booking-core-v2.js (CCCD upload) reads siteSlug from here after Vue starts. Without it every
+   CCCD upload on a branch page (/h/cn2, /h/cn3) went to the first branch and was never attached. *@
+<script id="public-booking-data" type="application/json">@Html.Raw(Model.PageDataJson)</script>
 <div id="public-booking-page" class="public-booking-page" v-bind:class="{ 'public-booking-embedded-selection': embeddedSlotSelection }" data-customer-authenticated="@(User.IsInRole("Customer") ? "true" : "false")" v-cloak>
-    <script id="public-booking-data" type="application/json">@Html.Raw(Model.PageDataJson)</script>
 
     <section class="public-page-hero public-booking-hero">
         <div class="public-container public-page-hero-inner">
