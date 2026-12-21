@@ -199,7 +199,11 @@ public sealed class VoucherService(
             var voucher = await db.Vouchers
                 .FromSqlInterpolated($"SELECT * FROM vouchers WHERE property_id = {propertyId} AND normalized_code = {normalizedCode} FOR UPDATE")
                 .SingleOrDefaultAsync(cancellationToken);
-            if (voucher is null) return await RollbackErrorAsync(ownedTransaction, "voucher_not_found", "Mã voucher không tồn tại.", cancellationToken);
+            if (voucher is null)
+            {
+                var notFound = await VoucherNotFoundAsync(propertyId, normalizedCode, cancellationToken);
+                return await RollbackErrorAsync(ownedTransaction, notFound.Code, notFound.Message, cancellationToken);
+            }
 
             var booking = await db.Bookings
                 .Include(x => x.RateSegments).ThenInclude(x => x.RoomRate)
@@ -369,7 +373,7 @@ public sealed class VoucherService(
         var customerId = await ResolveCustomerIdAsync(propertyId, request.CustomerPhone, cancellationToken);
         var voucher = await db.Vouchers.AsNoTracking().SingleOrDefaultAsync(
             x => x.PropertyId == propertyId && x.NormalizedCode == normalizedCode, cancellationToken);
-        if (voucher is null) return (null, new("voucher_not_found", "Mã voucher không tồn tại."));
+        if (voucher is null) return (null, await VoucherNotFoundAsync(propertyId, normalizedCode, cancellationToken));
         var validation = await ValidateVoucherAsync(voucher, customerId, scope, DateTime.UtcNow, cancellationToken);
         if (validation is not null) return (null, validation);
         var discount = CalculateDiscount(roomAmount, voucher.DiscountPercent);
@@ -562,6 +566,20 @@ public sealed class VoucherService(
 
     private static decimal CalculateDiscount(decimal roomAmount, decimal percent) =>
         Math.Min(roomAmount, decimal.Round(roomAmount * percent / 100m, 0, MidpointRounding.AwayFromZero));
+
+    // Vouchers belong to one branch. A site with several branches (The Chilling) shows every branch's
+    // rooms, so a code made in branch A typed for a room of branch B used to say "không tồn tại".
+    private async Task<VoucherOperationError> VoucherNotFoundAsync(Guid propertyId, string normalizedCode, CancellationToken cancellationToken)
+    {
+        var otherBranch = await db.Vouchers.AsNoTracking()
+            .Where(x => x.PropertyId != propertyId && x.NormalizedCode == normalizedCode && x.Property.IsActive)
+            .OrderBy(x => x.Property.Name)
+            .Select(x => x.Property.Name)
+            .FirstOrDefaultAsync(cancellationToken);
+        return otherBranch is null
+            ? new("voucher_not_found", "Mã voucher không tồn tại.")
+            : new("voucher_other_branch", $"Mã voucher này chỉ dùng cho phòng của {otherBranch}, không áp dụng cho phòng bạn đang chọn.");
+    }
 
     public static string NormalizeCode(string? value) =>
         string.IsNullOrWhiteSpace(value)

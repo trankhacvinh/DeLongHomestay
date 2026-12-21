@@ -115,6 +115,46 @@ public sealed class VoucherConcurrencyTests
 
     [Fact]
     [Trait("Category", "Integration")]
+    public async Task Voucher_from_another_branch_names_that_branch_instead_of_not_found()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("DELONG_TEST_CONNECTION");
+        if (string.IsNullOrWhiteSpace(connectionString)) return;
+
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connectionString).Options);
+        await db.Database.MigrateAsync();
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var branchA = new Property { Code = $"VBA-{suffix}", Name = $"Chi nhánh A {suffix}", TimeZoneId = "Asia/Ho_Chi_Minh" };
+        var branchB = new Property { Code = $"VBB-{suffix}", Name = $"Chi nhánh B {suffix}", TimeZoneId = "Asia/Ho_Chi_Minh" };
+        var room = new Room { Property = branchB, Code = $"RB-{suffix}", Name = "Phòng chi nhánh B" };
+        var customer = Customer(branchB, $"0904{Random.Shared.Next(100000, 999999)}", "Khách chi nhánh B");
+        var booking = Booking(branchB, room, customer, $"BK-VB-{suffix}", new DateTime(2026, 12, 1, 1, 0, 0, DateTimeKind.Utc));
+        var code = $"BRANCH-{suffix}".ToUpperInvariant();
+        var voucher = new Voucher
+        {
+            Property = branchA,
+            Code = code,
+            NormalizedCode = code,
+            DiscountPercent = 10m,
+            AppliesTo = VoucherApplicability.TimeSlot,
+            StartsAtUtc = DateTime.UtcNow.AddDays(-1),
+            EndsAtUtc = DateTime.UtcNow.AddDays(10),
+            Status = VoucherStatus.Active
+        };
+        db.AddRange(branchA, branchB, room, customer, booking, voucher);
+        await db.SaveChangesAsync();
+
+        var service = CreateService(db);
+        var (result, error) = await service.ReserveForBookingAsync(branchB.Id, booking.Id, code.ToLowerInvariant(), null);
+        Assert.Null(result);
+        Assert.Equal("voucher_other_branch", error?.Code);
+        Assert.Contains(branchA.Name, error!.Message);
+
+        var (_, missing) = await service.ReserveForBookingAsync(branchB.Id, booking.Id, $"NONE-{suffix}", null);
+        Assert.Equal("voucher_not_found", missing?.Code);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public async Task Two_bookings_competing_for_last_voucher_usage_allow_only_one_reservation()
     {
         var connectionString = Environment.GetEnvironmentVariable("DELONG_TEST_CONNECTION");
