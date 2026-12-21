@@ -6,7 +6,8 @@
         try { return JSON.parse(document.getElementById('public-booking-data')?.textContent || '{}'); }
         catch { return {}; }
     })();
-    const siteSlug = pageData.siteSlug || '';
+    // Branch pages live at /h/{slug}/booking: never fall back to the first branch if the data tag is missing.
+    const siteSlug = pageData.siteSlug || decodeURIComponent((window.location.pathname.match(/^\/h\/([^/]+)/) || [])[1] || '');
     const policyUrl = siteSlug ? `/api/public/booking-policy?siteSlug=${encodeURIComponent(siteSlug)}` : '/api/public/booking-policy';
     const state = {
         policy: null,
