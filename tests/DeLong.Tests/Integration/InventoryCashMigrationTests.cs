@@ -27,10 +27,10 @@ public sealed class InventoryCashMigrationTests
             var addedIndex = Array.FindIndex(migrations, x => x.EndsWith("AddSharedInventoryAndCash", StringComparison.Ordinal));
             Assert.True(addedIndex > 0);
             await db.GetService<IMigrator>().MigrateAsync(migrations[addedIndex - 1]);
-            var property = new Property { Code = "OLD", Name = "Legacy property" };
-            db.Properties.Add(property); await db.SaveChangesAsync();
-            var id = Guid.NewGuid(); var now = DateTime.UtcNow;
-            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO expenses(id, property_id, occurred_at_utc, category, description, amount, method, is_voided, created_at_utc, updated_at_utc) VALUES ({id}, {property.Id}, {now}, 'Legacy', 'Legacy cash expense', 123.45, 'Cash', false, {now}, {now})");
+            // Raw SQL: the current Property entity has columns that later migrations add.
+            var propertyId = Guid.NewGuid(); var id = Guid.NewGuid(); var now = DateTime.UtcNow;
+            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO properties(id, code, name, time_zone_id, is_active, created_at_utc, updated_at_utc) VALUES ({propertyId}, 'OLD', 'Legacy property', 'Asia/Ho_Chi_Minh', true, {now}, {now})");
+            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO expenses(id, property_id, occurred_at_utc, category, description, amount, method, is_voided, created_at_utc, updated_at_utc) VALUES ({id}, {propertyId}, {now}, 'Legacy', 'Legacy cash expense', 123.45, 'Cash', false, {now}, {now})");
             await db.Database.MigrateAsync(); await db.Database.MigrateAsync();
             var row = await db.Expenses.AsNoTracking().SingleAsync(x => x.Id == id);
             Assert.Equal(123.45m, row.Amount); Assert.Null(row.RoomId); Assert.Null(row.RequestKey); Assert.False(row.IsVoided);

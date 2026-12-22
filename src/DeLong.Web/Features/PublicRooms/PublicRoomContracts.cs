@@ -45,7 +45,8 @@ public sealed record PublicRoomCardDto(
     IReadOnlyList<string>? GalleryCardUrls = null,
     IReadOnlyList<string>? GalleryLargeUrls = null,
     bool IsBookingLocked = false,
-    bool PublicCalendarMobileAllRooms = true);
+    bool PublicCalendarMobileAllRooms = true,
+    int PublicCalendarDayRolloverMinutes = DeLong.Web.Features.PublicBooking.PublicCalendarDay.DefaultRolloverMinutes);
 
 public sealed record PublicRoomDetailDto(
     Guid Id,

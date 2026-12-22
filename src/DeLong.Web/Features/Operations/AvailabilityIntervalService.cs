@@ -382,7 +382,7 @@ public sealed class AvailabilityIntervalService(
     {
         var room = await db.Rooms.AsNoTracking()
             .Where(x => x.PropertyId == property.Id && x.Id == roomId && x.IsActive && x.IsPublished)
-            .Select(x => new { x.Id, x.Code, x.Name, x.IsBookingLocked, x.Property.PublicMinimumRemainingMinutes, x.FullDayPricingEnabled, x.FullDayPrice, x.UseWeekdayFullDayPriceOnWeekend, x.WeekendFullDayPrice, BookingScheduleUpdatedAtUtc = db.RoomBookingBlocks.Where(b => b.PropertyId == property.Id && b.RoomId == x.Id).Max(b => (DateTime?)b.UpdatedAtUtc) })
+            .Select(x => new { x.Id, x.Code, x.Name, x.IsBookingLocked, x.Property.PublicMinimumRemainingMinutes, x.Property.PublicCalendarDayRolloverMinutes, x.FullDayPricingEnabled, x.FullDayPrice, x.UseWeekdayFullDayPriceOnWeekend, x.WeekendFullDayPrice, BookingScheduleUpdatedAtUtc = db.RoomBookingBlocks.Where(b => b.PropertyId == property.Id && b.RoomId == x.Id).Max(b => (DateTime?)b.UpdatedAtUtc) })
             .SingleOrDefaultAsync(cancellationToken);
         if (room is null) return null;
 
@@ -393,6 +393,9 @@ public sealed class AvailabilityIntervalService(
         var stayExtensionPrice = room.IsBookingLocked ? null : stayExtension.PriceFor(room.Id);
         var overlapLock = await new SlotOverlapLockSettingsStore(storagePaths).GetAsync(property.Id, cancellationToken);
         var nowUtc = DateTime.UtcNow;
+        var timeZone = TimeZoneInfo.FindSystemTimeZoneById(property.TimeZoneId);
+        var realToday = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(nowUtc, timeZone));
+        var publicToday = PublicCalendarDay.Today(timeZone, room.PublicCalendarDayRolloverMinutes, nowUtc);
         return new PublicRoomAvailabilityDto(
             room.Id, room.Code, room.Name, room.FullDayPricingEnabled, room.FullDayPrice, room.UseWeekdayFullDayPriceOnWeekend, room.WeekendFullDayPrice,
             pricingSettings.ThreeSlotDiscountEnabled, pricingSettings.ThreeSlotCount, pricingSettings.ThreeSlotDiscountPercent,
@@ -401,7 +404,9 @@ public sealed class AvailabilityIntervalService(
                 day.Date,
                 day.Slots.Select(slot =>
                 {
-                    var bookable = !room.IsBookingLocked && slot.Projection.Free.Count == 1 ? slot.Projection.Free[0] : null;
+                    // Yesterday's row stays until the rollover time, but its finished slots are no longer sold.
+                    var ended = PublicCalendarDay.IsClosed(day.Date, slot.EndUtc, publicToday, realToday, nowUtc);
+                    var bookable = !room.IsBookingLocked && !ended && slot.Projection.Free.Count == 1 ? slot.Projection.Free[0] : null;
                     var adjusted = bookable is not null &&
                                    (bookable.StartUtc > slot.StartUtc || bookable.EndUtc < slot.EndUtc);
                     var lockedByOverlap = bookable is not null && PublicRemainingTimePolicy.IsLockedByOverlap(slot.StartUtc, slot.EndUtc, bookable, overlapLock);
@@ -423,7 +428,7 @@ public sealed class AvailabilityIntervalService(
                     }
                     return new PublicAvailabilitySlotDto(
                         slot.RateId, slot.RateName, slot.RateType, slot.Price,
-                        slot.StartUtc, slot.EndUtc, tooShort ? "occupied" : slot.Projection.State, slot.Projection.OccupiedRatio,
+                        slot.StartUtc, slot.EndUtc, ended ? "ended" : tooShort ? "occupied" : slot.Projection.State, slot.Projection.OccupiedRatio,
                         slot.Projection.Occupied.Select(x => new PublicAvailabilityOccupancyDto(
                             x.IsRoomBlock ? "locked" : x.Status == BookingStatus.Held ? "held" : "booked",
                             x.StartUtc,

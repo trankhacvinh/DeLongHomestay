@@ -70,7 +70,11 @@ public sealed class IndexModel(
 
         var timeZone = TimeZoneInfo.FindSystemTimeZoneById(catalog.TimeZoneId);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, timeZone));
-        var selectedDate = DateOnly.TryParse(date, out var parsedDate) && parsedDate >= today ? parsedDate : today;
+        // Until the branch's rollover time (default 02:00) a slot of yesterday (last night's overnight) can still be booked.
+        var rolloverMinutes = await db.Properties.AsNoTracking().Where(x => x.Id == property.Id)
+            .Select(x => x.PublicCalendarDayRolloverMinutes).SingleOrDefaultAsync(cancellationToken);
+        var publicToday = PublicCalendarDay.Today(timeZone, rolloverMinutes, DateTime.UtcNow);
+        var selectedDate = DateOnly.TryParse(date, out var parsedDate) && parsedDate >= publicToday ? parsedDate : today;
         var selectedRoom = catalog.Rooms.FirstOrDefault(x => string.Equals(x.Code, room, StringComparison.OrdinalIgnoreCase));
         if (selectedRoom is null && !string.IsNullOrWhiteSpace(room))
         {
