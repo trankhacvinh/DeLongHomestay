@@ -18,18 +18,45 @@ public sealed class IndexModel(
     public Guid PropertyId { get; private set; }
     public string PageDataJson { get; private set; } = "{}";
 
-    public async Task<IActionResult> OnGetAsync(Guid? propertyId, CancellationToken cancellationToken)
+    public bool IsAllScope { get; private set; }
+    public IReadOnlyList<CurrentPropertyDto> Properties { get; private set; } = [];
+
+    public async Task<IActionResult> OnGetAsync(Guid? propertyId, string? scope, CancellationToken cancellationToken)
     {
         var property = await currentPropertyService.ResolveAsync(User, propertyId, cancellationToken);
         if (property is null) return Forbid();
 
         PropertyId = property.Id;
-        var bookings = await bookingService.GetAllAsync(PropertyId, null, null, cancellationToken);
-        var rooms = await roomService.GetAllAsync(PropertyId, cancellationToken);
+        // "Tất cả chi nhánh": list the bookings of every branch this account is assigned to. Each booking
+        // keeps its own propertyId, so the detail and payment dialogs act on the booking's own branch.
+        var accessible = await currentPropertyService.GetAccessibleAsync(User, cancellationToken);
+        var effectiveScope = AdminBranchView.EffectiveScope(HttpContext, scope, PropertyId);
+        IsAllScope = string.Equals(effectiveScope, AdminBranchView.All, StringComparison.OrdinalIgnoreCase) && accessible.Count > 1;
+        AdminBranchView.Mark(this, IsAllScope);
+        IReadOnlyList<CurrentPropertyDto> targets = IsAllScope ? accessible : [property];
+        Properties = targets;
+
+        var bookings = new List<BookingDto>();
+        var rooms = new List<RoomDto>();
+        foreach (var target in targets)
+        {
+            bookings.AddRange(await bookingService.GetAllAsync(target.Id, null, null, cancellationToken));
+            rooms.AddRange(await roomService.GetAllAsync(target.Id, cancellationToken));
+        }
+        if (IsAllScope) bookings = bookings.OrderBy(x => x.CheckInUtc).ToList();
         var colors = await new BookingCalendarDisplaySettingsStore(storagePaths).GetAsync(PropertyId, cancellationToken);
         ViewData["BookingDisplayColors"] = BookingDisplayColors.ForSettings(colors);
         PageDataJson = JsonSerializer.Serialize(
-            new { propertyId = PropertyId, propertyName = property.Name, timeZoneId = property.TimeZoneId, bookings, rooms },
+            new
+            {
+                propertyId = PropertyId,
+                propertyName = property.Name,
+                timeZoneId = property.TimeZoneId,
+                isAllScope = IsAllScope,
+                properties = targets.Select(x => new { x.Id, x.Code, x.Name }),
+                bookings,
+                rooms
+            },
             new JsonSerializerOptions(JsonSerializerDefaults.Web));
         return Page();
     }

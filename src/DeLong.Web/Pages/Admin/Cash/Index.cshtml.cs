@@ -14,8 +14,10 @@ public sealed class IndexModel(CashService cash, CurrentPropertyService properti
     public string PageDataJson { get; private set; } = "{}";
     public async Task<IActionResult> OnGetAsync(Guid? propertyId, string? scope, string? month, Guid? roomId, CancellationToken cancellationToken)
     {
+        (propertyId, scope) = await properties.ApplyBranchViewAsync(User, propertyId, scope, cancellationToken);
         var context = await properties.ResolveReportingScopeAsync(User, propertyId, scope, cancellationToken);
         if (context is null) return Forbid();
+        AdminBranchView.Mark(this, context.IsAll);
         var zone = TimeZoneInfo.FindSystemTimeZoneById(context.WorkingProperty.TimeZoneId);
         month ??= TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zone).ToString("yyyy-MM", CultureInfo.InvariantCulture);
         var (snapshot, error) = await cash.GetAsync(context, month, roomId, cancellationToken);

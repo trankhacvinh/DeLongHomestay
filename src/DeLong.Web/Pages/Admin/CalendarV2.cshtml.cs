@@ -30,6 +30,8 @@ public sealed class CalendarV2Model(
         if (property is null) return Forbid();
         PropertyId = property.Id;
         TimeZoneId = property.TimeZoneId;
+        // Tổng quan and Phòng trống can show every branch; "Từng phòng" is always one room.
+        AdminBranchView.Mark(this, AdminBranchView.IsAllMode(HttpContext));
 
         var timeZone = TimeZoneInfo.FindSystemTimeZoneById(property.TimeZoneId);
         var todayLocal = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, timeZone));

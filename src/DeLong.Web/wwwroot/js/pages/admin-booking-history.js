@@ -12,7 +12,7 @@ window.DeLongBookingHistory = {
             state.loading = true; state.error = '';
             if (!append) { state.bookingId = id; state.rows = []; state.selected = null; state.activity = null; }
             try {
-                const api = `/api/admin/properties/${this.propertyId}/audit/Booking/${id}`;
+                const api = `/api/admin/properties/${this.selectedBooking?.propertyId || this.propertyId}/audit/Booking/${id}`;
                 const [rows, activity] = await Promise.all([
                     DeLongApi.get(`${api}?skip=${append ? state.rows.length : 0}`),
                     append ? Promise.resolve(state.activity) : DeLongApi.get(`${api}/activity`)

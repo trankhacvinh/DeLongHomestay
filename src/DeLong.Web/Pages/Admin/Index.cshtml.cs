@@ -57,6 +57,7 @@ public sealed class IndexModel(
 
     public async Task<IActionResult> OnGetAsync(Guid? propertyId, string? scope, CancellationToken cancellationToken)
     {
+        (propertyId, scope) = await currentPropertyService.ApplyBranchViewAsync(User, propertyId, scope, cancellationToken);
         var reportScope = await currentPropertyService.ResolveReportingScopeAsync(User, propertyId, scope, cancellationToken);
         if (reportScope is null) return Forbid();
         var workingProperty = reportScope.WorkingProperty;
@@ -84,6 +85,7 @@ public sealed class IndexModel(
         }
 
         IsAllScope = reportScope.IsAll;
+        AdminBranchView.Mark(this, IsAllScope);
         var selectedProperty = reportScope.SelectedProperty;
 
         Scope = IsAllScope ? "all" : selectedProperty.Id.ToString();
