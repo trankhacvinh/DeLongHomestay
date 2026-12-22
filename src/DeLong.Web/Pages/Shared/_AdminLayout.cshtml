@@ -49,6 +49,12 @@
         ? (await new DeLong.Web.Features.Operations.ResidenceDeclarationLinkStore(StoragePaths).GetAsync(currentProperty.Id, Context.RequestAborted)).Url
         : null;
 
+    // Top-bar "Tất cả chi nhánh" mode (see AdminBranchView). A page that can combine branches sets the
+    // ViewData flag; other pages always work on the working branch.
+    var branchViewAllMode = DeLong.Web.Common.Security.AdminBranchView.IsAllMode(Context);
+    var branchViewSupported = ViewData[DeLong.Web.Common.Security.AdminBranchView.ViewDataKey] is bool;
+    var branchViewShowsAll = ViewData[DeLong.Web.Common.Security.AdminBranchView.ViewDataKey] is true;
+
     var useVue = ViewData["UseVue"] is true;
     var useFlatpickr = ViewData["UseFlatpickr"] is true;
     var useUploads = ViewData["UseUploads"] is true;
@@ -151,7 +157,7 @@
     @await RenderSectionAsync("Head", required: false)
     <link rel="stylesheet" href="~/css/admin-compact.css" asp-append-version="true"/>
 </head>
-<body class="admin-tabler">
+<body class="admin-tabler" data-branch-view="@(branchViewAllMode ? "all" : "one")">
 <a class="skip-link" href="#main-content">Bỏ qua điều hướng</a>
 <partial name="_AdminIcons"/>
 <div class="dl-shell">
@@ -195,12 +201,17 @@
             <div class="dl-topbar-context">
                 @if (accessibleProperties.Count > 1 && currentProperty is not null)
                 {
-                    <select class="form-select form-select-sm dl-property-select" data-property-switcher aria-label="Cơ sở hiện tại" title="Chọn cơ sở đang làm việc">
+                    <select class="form-select form-select-sm dl-property-select" data-property-switcher data-branch-all-supported="@(branchViewSupported ? "true" : "false")" aria-label="Cơ sở hiện tại" title="Chọn cơ sở đang làm việc">
+                        <option value="all" selected="@branchViewShowsAll">Tất cả chi nhánh</option>
                         @foreach (var property in accessibleProperties)
                         {
-                            <option value="@property.Id" selected="@(property.Id == currentProperty.Id)">@property.Name · @property.Code</option>
+                            <option value="@property.Id" selected="@(!branchViewShowsAll && property.Id == currentProperty.Id)">@property.Name · @property.Code</option>
                         }
                     </select>
+                    @if (branchViewAllMode && !branchViewSupported)
+                    {
+                        <span class="badge bg-secondary-lt dl-branch-view-note d-none d-md-inline-block" title="Bạn đang ở chế độ Tất cả chi nhánh, nhưng trang này chỉ làm việc trên một chi nhánh.">Trang này: 1 chi nhánh</span>
+                    }
                 }
                 else
                 {

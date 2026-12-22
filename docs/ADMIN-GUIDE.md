@@ -9,6 +9,16 @@ Vào `demo/admin/login.html`.
 
 Đây chỉ là giả lập giao diện, không phải bảo mật thật.
 
+## Xem tất cả chi nhánh
+
+Tài khoản được gán từ 2 chi nhánh trở lên thấy lựa chọn **Tất cả chi nhánh** ở ô chọn cơ sở trên cùng. Lựa chọn được nhớ bằng cookie `delong.branch-view` (`all`/`one`, path `/Admin`) nên đi theo khi chuyển trang (`AdminBranchView`).
+
+- Trang gộp được nhiều chi nhánh: Tổng quan, Đặt phòng, Lịch phòng (tab Tổng quan và Phòng trống), Hủy & hoàn tiền, Tiền mặt, Thu chi, Báo cáo. Trang tự đặt `AdminBranchView.Mark(this, …)` để ô chọn trên cùng hiện đúng.
+- Danh sách Đặt phòng khi xem tất cả: mỗi booking gọi API theo `propertyId` của chính nó, có thêm bộ lọc chi nhánh.
+- Các trang khác (cấu hình, phòng, giá, tab Từng phòng…) vẫn làm việc trên một chi nhánh; chọn "Tất cả chi nhánh" ở đó sẽ mở Tổng quan.
+- Tài khoản không phải Admin chỉ gộp các chi nhánh mình được gán; Admin xem báo cáo của mọi chi nhánh như trước.
+- `?scope=` trên URL luôn thắng cookie.
+
 ## Lịch phòng
 
 - Đây là màn hình chính của vận hành.
