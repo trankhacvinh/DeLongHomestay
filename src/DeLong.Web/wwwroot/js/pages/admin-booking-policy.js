@@ -102,13 +102,19 @@
         const panel = document.createElement('section');
         panel.className = 'panel booking-policy-settings';
         panel.dataset.publicCalendarLayout = 'true';
-        panel.innerHTML = '<div class="panel-head"><h2>Lịch công khai trên điện thoại</h2></div><div class="panel-body"><label class="check-row"><input type="checkbox" data-mobile-all-rooms> Hiện tất cả phòng trên cùng bảng, kéo ngang để xem</label><p class="small muted">Tắt để quay lại giao diện từng phòng như cũ. Cấu hình được lưu theo cơ sở.</p><button type="button" class="btn btn-primary">Lưu cấu hình lịch công khai</button><p data-layout-result role="status"></p></div>';
-        panel.querySelector('input').checked = publicCalendarLayout.allRoomsOnMobile;
-        panel.querySelector('button').addEventListener('click', async event => {
+        panel.innerHTML = '<div class="panel-head"><h2>Lịch công khai</h2></div><div class="panel-body"><label class="check-row"><input type="checkbox" data-mobile-all-rooms> Điện thoại: hiện tất cả phòng trên cùng bảng, kéo ngang để xem</label><p class="small muted">Tắt để quay lại giao diện từng phòng như cũ.</p><label class="form-label" for="public-day-rollover">Ẩn ngày hôm qua khỏi lịch lúc</label><input id="public-day-rollover" class="form-control" type="time" min="00:00" max="12:00" step="900" style="max-width:9rem" data-day-rollover><p class="small muted">Mặc định 02:00 sáng hôm sau. Trước giờ này, hàng ngày hôm qua vẫn hiện để khách đặt khung qua đêm đang diễn ra; các khung đã kết thúc hiện "Đã qua giờ". Đặt 00:00 để ẩn ngay lúc nửa đêm. Cấu hình được lưu theo cơ sở.</p><button type="button" class="btn btn-primary" data-layout-save>Lưu cấu hình lịch công khai</button><p data-layout-result role="status"></p></div>';
+        const toTime = minutes => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+        const toMinutes = value => { const [h, m] = String(value || '00:00').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+        panel.querySelector('[data-mobile-all-rooms]').checked = publicCalendarLayout.allRoomsOnMobile;
+        panel.querySelector('[data-day-rollover]').value = toTime(publicCalendarLayout.dayRolloverMinutes ?? 120);
+        panel.querySelector('[data-layout-save]').addEventListener('click', async event => {
             const button = event.currentTarget;
             button.disabled = true;
             try {
-                publicCalendarLayout = await DeLongApi.put(`/api/admin/properties/${propertyId}/booking-policy/calendar-layout`, { allRoomsOnMobile: panel.querySelector('input').checked });
+                publicCalendarLayout = await DeLongApi.put(`/api/admin/properties/${propertyId}/booking-policy/calendar-layout`, {
+                    allRoomsOnMobile: panel.querySelector('[data-mobile-all-rooms]').checked,
+                    dayRolloverMinutes: toMinutes(panel.querySelector('[data-day-rollover]').value)
+                });
                 panel.querySelector('[data-layout-result]').textContent = 'Đã lưu. Tải lại lịch công khai để áp dụng.';
             } catch (error) { panel.querySelector('[data-layout-result]').textContent = error.message || 'Không thể lưu'; }
             finally { button.disabled = false; }

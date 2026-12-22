@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using DeLong.Web.Features.PublicBooking;
 using Microsoft.EntityFrameworkCore;
 
 namespace DeLong.Web.Domain.Entities;
@@ -8,6 +9,8 @@ public sealed class Property : EntityBase
 {
     public int PublicMinimumRemainingMinutes { get; set; } = 120;
     public bool PublicCalendarMobileAllRooms { get; set; } = true;
+    /// <summary>Minutes after midnight (local) that the public calendar keeps showing and selling yesterday's row.</summary>
+    public int PublicCalendarDayRolloverMinutes { get; set; } = PublicCalendarDay.DefaultRolloverMinutes;
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
 

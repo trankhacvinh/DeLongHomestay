@@ -351,3 +351,4 @@
 - [ ] Deploy The Chilling, đặt giảm 80.000đ cho 3 chi nhánh, kiểm tra giá đặt 3 ca trên web khách và lịch admin.
 - [x] Tùy chọn chi nhánh "Giá cả ngày = đủ các ca ban ngày" (migration `AddFullDayDaytimeOnly`, mặc định tắt nên DeLong không đổi).
 - [x] Tùy chọn chi nhánh "Tính giá theo số khung" (migration `AddSlotPackagePricing`, mặc định tắt nên DeLong không đổi).
+- [x] Lịch công khai: giờ ẩn ngày hôm qua theo chi nhánh, mặc định 02:00 (migration `AddPublicCalendarDayRollover`); khung qua đêm đêm qua vẫn đặt được trước giờ này.

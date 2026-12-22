@@ -4,6 +4,7 @@ using DeLong.Web.Domain.Enums;
 using DeLong.Web.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using DeLong.Web.Features.PublicBooking;
 using Microsoft.EntityFrameworkCore;
 
 namespace DeLong.Web.Data;
@@ -243,6 +244,7 @@ public sealed class AppDbContext
         {
             entity.Property(x => x.PublicMinimumRemainingMinutes).HasDefaultValue(120).HasSentinel(-1);
             entity.Property(x => x.PublicCalendarMobileAllRooms).HasDefaultValue(true);
+            entity.Property(x => x.PublicCalendarDayRolloverMinutes).HasDefaultValue(PublicCalendarDay.DefaultRolloverMinutes).HasSentinel(-1);
             entity.HasIndex(x => x.Code).IsUnique();
             entity.Property(x => x.Code).HasMaxLength(50).IsRequired();
             entity.Property(x => x.Name).HasMaxLength(200).IsRequired();

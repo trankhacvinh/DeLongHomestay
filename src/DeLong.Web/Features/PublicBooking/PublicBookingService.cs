@@ -246,6 +246,9 @@ public sealed class PublicBookingService(AppDbContext db, BookingService booking
                 return (null, new("rate_not_found", "Một khung giờ đã ngừng áp dụng."));
             var rate = room.Rates[rateIndex];
             var (startUtc, endUtc) = ToUtcTimeSlotRange(date, rate.StartTime, rate.EndTime, rate.Type == RoomRateType.Overnight || rate.IsOvernight, context.TimeZone);
+            var nowUtc = DateTime.UtcNow;
+            if (PublicCalendarDay.IsClosed(date, endUtc, context.TodayLocal, DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(nowUtc, context.TimeZone)), nowUtc))
+                return (null, new("slot_ended", "Khung giờ này đã qua. Vui lòng chọn khung khác."));
             resolved.Add(new ResolvedPublicSlot(date, rateIndex, rate.Id, rate.Name, rate.Price, startUtc, endUtc));
         }
 
@@ -556,7 +559,11 @@ public sealed class PublicBookingService(AppDbContext db, BookingService booking
     {
         var property = await publicPropertyResolver.ResolveAsync(siteSlug, ct);
         if (property is null) return (Guid.Empty, TimeZoneInfo.Utc, default, "", "", new("property_not_found", "Cơ sở hiện không khả dụng."));
-        var timeZone = TimeZoneInfo.FindSystemTimeZoneById(property.TimeZoneId); var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, timeZone));
+        var timeZone = TimeZoneInfo.FindSystemTimeZoneById(property.TimeZoneId);
+        // Slot bookings may still target yesterday until the branch's rollover time (default 02:00).
+        var rolloverMinutes = await db.Properties.AsNoTracking().Where(x => x.Id == property.Id)
+            .Select(x => x.PublicCalendarDayRolloverMinutes).SingleOrDefaultAsync(ct);
+        var today = PublicCalendarDay.Today(timeZone, rolloverMinutes, DateTime.UtcNow);
         var name = rawName.Trim(); var phone = rawPhone.Trim();
         if (name.Length is < 2 or > 200) return (property.Id, timeZone, today, name, phone, new("customer_name_invalid", "Vui lòng nhập họ tên từ 2 đến 200 ký tự."));
         if (CustomerService.NormalizePhone(phone).Length is < 8 or > 20) return (property.Id, timeZone, today, name, phone, new("customer_phone_invalid", "Vui lòng kiểm tra số điện thoại: cần từ 8 đến 20 chữ số."));

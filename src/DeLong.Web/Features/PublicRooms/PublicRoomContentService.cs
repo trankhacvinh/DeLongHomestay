@@ -102,6 +102,7 @@ public sealed class PublicRoomContentService(AppDbContext db, IFusionCache? fusi
                 x.ShortDescription,
                 x.IsBookingLocked,
                 x.Property.PublicCalendarMobileAllRooms,
+                x.Property.PublicCalendarDayRolloverMinutes,
                 Amenities = x.Amenities.Where(a => a.Amenity.IsActive).Select(a => a.Amenity.Name).OrderBy(a => a).ToList(),
                 PropertyCode = x.Property.Code,
                 Tags = x.Tags.Where(t => t.RoomTag.IsActive).Select(t => t.RoomTag.Name).OrderBy(t => t).ToList(),
@@ -142,7 +143,7 @@ public sealed class PublicRoomContentService(AppDbContext db, IFusionCache? fusi
                 x.Gallery.Select(i => string.IsNullOrWhiteSpace(i.LargePath)
                         ? MediaUrlVersioner.WithCropVersion(i.CardPath, i.FocalX, i.FocalY)!
                         : MediaUrlVersioner.WithCropVersion(i.LargePath, i.FocalX, i.FocalY)!)
-                    .Where(url => !string.IsNullOrWhiteSpace(url)).Distinct().ToList(), x.IsBookingLocked, x.PublicCalendarMobileAllRooms);
+                    .Where(url => !string.IsNullOrWhiteSpace(url)).Distinct().ToList(), x.IsBookingLocked, x.PublicCalendarMobileAllRooms, x.PublicCalendarDayRolloverMinutes);
         }).ToList();
 
         return new PublicRoomCatalogDto(result);

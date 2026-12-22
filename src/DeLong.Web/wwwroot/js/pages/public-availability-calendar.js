@@ -21,6 +21,14 @@
         return `${parts.year}-${parts.month}-${parts.day}`;
     };
     const today = localDateKey(new Date(), 'Asia/Ho_Chi_Minh');
+    // Each branch keeps yesterday's row on the calendar until a set time after midnight
+    // (default 02:00), so guests can still book last night's overnight slot.
+    const defaultDayRolloverMinutes = 120;
+    const calendarStartFor = list => {
+        const minutes = Math.max(0, ...list.map(room => Number.isFinite(Number(room.dayRolloverMinutes)) ? Number(room.dayRolloverMinutes) : defaultDayRolloverMinutes));
+        const start = localDateKey(new Date(Date.now() - minutes * 60000), 'Asia/Ho_Chi_Minh');
+        return start < today ? start : today;
+    };
     const dateLabel = value => {
         const date = parseDate(value);
         const weekday = date.getUTCDay() === 0 ? 'CN' : `T${date.getUTCDay() + 1}`;
@@ -142,6 +150,7 @@
             group.rooms.push(room);
         });
 
+        const calendarStart = calendarStartFor(rooms);
         const batchSize = 14;
         const rowHeight = 52;
         const overscan = 5;
@@ -166,7 +175,7 @@
             roomData: new Map(),
             timeZone: 'Asia/Ho_Chi_Minh',
             dates: [],
-            nextFrom: today,
+            nextFrom: calendarStart,
             loading: false,
             requestVersion: 0,
             renderQueued: false,
@@ -571,8 +580,8 @@
             }
             const selectedTime = selectedLabels.join(' · ');
             const hasRoomBlock = (slot.occupied || []).some(x => x.kind === 'locked');
-            if (hasRoomBlock && !canBook) button.classList.add('state-locked');
-            const stateText = room?.isBookingLocked ? 'Tạm ngừng nhận đặt phòng' : selectedTime || (slot.state === 'available' ? (Number(day.bookingMode) === 1 ? 'Chọn cả ngày' : 'Còn trống') : slot.state === 'partial' && canBook ? adjustedTime : hasRoomBlock ? 'Tạm khóa' : 'Đã có khách');
+            if ((hasRoomBlock && !canBook) || slot.state === 'ended') button.classList.add('state-locked');
+            const stateText = room?.isBookingLocked ? 'Tạm ngừng nhận đặt phòng' : slot.state === 'ended' ? 'Đã qua giờ' : selectedTime || (slot.state === 'available' ? (Number(day.bookingMode) === 1 ? 'Chọn cả ngày' : 'Còn trống') : slot.state === 'partial' && canBook ? adjustedTime : hasRoomBlock ? 'Tạm khóa' : 'Đã có khách');
             // An empty slot whose previous guest leaves early (or whose next guest arrives late) shows "In 14:00" / "Out 16:00".
             const stayHint = !selected && !state.selected.length && canBook && slot.state === 'available' &&
                 room?.stayExtensionPrice !== null && room?.stayExtensionPrice !== undefined && (slot.earlyCheckInUtc || slot.lateCheckOutUtc)
@@ -627,7 +636,7 @@
                 row.style.minWidth = gridMinWidth(slotCount);
                 const dateCell = document.createElement('div');
                 dateCell.className = 'public-v2-date-column';
-                dateCell.innerHTML = `<strong>${dateLabel(date)}</strong>${date === today ? '<small>Hôm nay</small>' : ''}`;
+                dateCell.innerHTML = `<strong>${dateLabel(date)}</strong>${date === today ? '<small>Hôm nay</small>' : date < today ? '<small>Hôm qua</small>' : ''}`;
                 row.appendChild(dateCell);
 
                 list.forEach(room => {
@@ -833,7 +842,7 @@
             admissionRefreshing = true;
             const version = state.requestVersion;
             try {
-                const results = await fetchManyRooms(list, today, state.abort?.signal, 1);
+                const results = await fetchManyRooms(list, calendarStart, state.abort?.signal, 1);
                 if (version !== state.requestVersion) return;
                 let changed = false;
                 results.forEach(({ room, data }) => {
@@ -1128,7 +1137,7 @@
             state.renderVersion += 1;
             state.roomData = new Map();
             state.dates = [];
-            state.nextFrom = today;
+            state.nextFrom = calendarStart;
             state.loading = false;
             state.renderQueued = false;
             state.batchRequestedInGesture = false;
