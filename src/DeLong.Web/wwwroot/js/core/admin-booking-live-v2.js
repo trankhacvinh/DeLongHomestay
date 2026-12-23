@@ -17,6 +17,8 @@
     })();
     const propertyId = initial.propertyId;
     if (!propertyId) return;
+    // Branches shown on the page: one, or several in the "Tất cả chi nhánh" mode of the booking list.
+    const pagePropertyIds = new Set([propertyId, ...(initial.properties || []).map(x => x.id)].map(x => String(x).toLowerCase()));
 
     const rawGet = window.DeLongApi.get.bind(window.DeLongApi);
     const rawPost = window.DeLongApi.post.bind(window.DeLongApi);
@@ -538,6 +540,13 @@
     }
 
     function refreshBurst() {
+        // Booking list: it holds every booking of its branch(es), so reload it rather than merge one branch's rows.
+        // Wait while a dialog is open so staff never lose what they are typing.
+        if (!calendarRoot) {
+            reloadWhenIdle = true;
+            if (!refreshTimers.size) refreshTimers.add(setTimeout(reloadListIfIdle, 900));
+            return;
+        }
         [0, 900, 2800].forEach(delay => {
             const timer = setTimeout(() => {
                 refreshTimers.delete(timer);
@@ -545,6 +554,14 @@
             }, delay);
             refreshTimers.add(timer);
         });
+    }
+
+    let reloadWhenIdle = false;
+    function reloadListIfIdle() {
+        refreshTimers.clear();
+        if (!reloadWhenIdle) return;
+        if (root.querySelector('.modal-backdrop')) return; // retried by queueSync when the dialog closes
+        window.location.reload();
     }
 
     function queueSync() {
@@ -560,10 +577,13 @@
         const context = currentModalContext();
         if (!context) {
             lastEditKey = '';
+            if (reloadWhenIdle && !calendarRoot && !root.querySelector('.modal-backdrop')) reloadListIfIdle();
             return;
         }
 
         if (context.mode === 'view') {
+            // The page renders guest details itself (booking list): nothing to fetch here.
+            if (context.modal.querySelector('[data-native-booking-guest-details]')) return;
             if (!context.booking?.id) {
                 await refreshBookings('modal');
                 const retry = currentModalContext();
@@ -600,22 +620,28 @@
     }
 
     document.addEventListener('delong:booking-notification', event => {
-        if (event.detail?.propertyId && event.detail.propertyId !== propertyId) return;
+        if (event.detail?.propertyId && !pagePropertyIds.has(String(event.detail.propertyId).toLowerCase())) return;
         refreshBurst();
     });
-    window.addEventListener('focus', () => refreshBookings('focus'));
-    document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) refreshBookings('visible');
-    });
+    if (calendarRoot) {
+        window.addEventListener('focus', () => refreshBookings('focus'));
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) refreshBookings('visible');
+        });
+    }
 
     const observer = new MutationObserver(queueSync);
     observer.observe(root, { childList: true, subtree: true });
 
-    refreshBookings('initial');
     queueSync();
-    pollTimer = setInterval(() => {
-        if (!document.hidden) refreshBookings('poll');
-    }, 10000);
+    // The booking list (no calendar) loads every booking of its branches with the page and reloads when a
+    // booking notification arrives; polling it every 10 s would download the whole list again per open tab.
+    if (calendarRoot) {
+        refreshBookings('initial');
+        pollTimer = setInterval(() => {
+            if (!document.hidden) refreshBookings('poll');
+        }, 10000);
+    }
 
     window.addEventListener('beforeunload', () => {
         if (pollTimer) clearInterval(pollTimer);

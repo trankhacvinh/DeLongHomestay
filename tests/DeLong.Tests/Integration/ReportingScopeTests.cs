@@ -104,6 +104,23 @@ public sealed class ReportingScopeTests
     }
 
     [RoomLockPostgresFact]
+    public async Task All_branch_cookie_left_on_a_shared_browser_does_not_lock_out_a_single_branch_account()
+    {
+        await using var f = await Fixture.Create();
+        var staff = f.User("Staff");
+        var http = new DefaultHttpContext { User = staff };
+        http.Request.Headers.Cookie = $"{AdminBranchView.CookieName}=all";
+        var context = new CurrentPropertyService(f.Db, new HttpContextAccessor { HttpContext = http });
+        Assert.Equal((f.First.Id, f.First.Id.ToString()), await context.ApplyBranchViewAsync(staff, f.First.Id, null));
+
+        var dashboard = new DeLong.Web.Pages.Admin.IndexModel(context, new BookingService(f.Db, new CustomerService(f.Db), new AuditService(f.Db)),
+            new RoomService(f.Db), new FinanceService(f.Db), new PublicRequestInboxService(f.Db))
+        { PageContext = new PageContext { HttpContext = http } };
+        Assert.IsType<PageResult>(await dashboard.OnGetAsync(f.First.Id, null, default));
+        Assert.False(dashboard.IsAllScope);
+    }
+
+    [RoomLockPostgresFact]
     public async Task Top_bar_all_branch_mode_applies_to_dashboard_and_booking_list()
     {
         await using var f = await Fixture.Create();

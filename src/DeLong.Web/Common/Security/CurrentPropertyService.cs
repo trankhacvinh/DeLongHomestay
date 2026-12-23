@@ -63,6 +63,10 @@ public sealed class CurrentPropertyService(
         if (mode is null) return (propertyId, scope);
         var working = await ResolveAsync(user, propertyId, cancellationToken);
         if (working is null) return (propertyId, scope);
+        // The cookie belongs to the browser, not the account: on a shared computer an account with a single
+        // branch may find "all" left by someone else. It then simply sees its own branch instead of a 403.
+        if (mode == AdminBranchView.All && !user.IsInRole("Admin") && (await GetAccessibleAsync(user, cancellationToken)).Count < 2)
+            return (working.Id, working.Id.ToString());
         return (working.Id, AdminBranchView.EffectiveScope(httpContextAccessor.HttpContext, null, working.Id));
     }
 
