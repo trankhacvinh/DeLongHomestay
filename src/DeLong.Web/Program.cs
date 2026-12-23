@@ -1,4 +1,5 @@
 using DeLong.Web.Features.DataQuality;
+using DeLong.Web.Features.Messenger;
 using System.Net;
 using System.Threading.RateLimiting;
 using DeLong.Web.Common.Auditing;
@@ -327,6 +328,16 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0,
                 AutoReplenishment = true
             }));
+    options.AddPolicy("messenger-webhook", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            $"{httpContext.Connection.RemoteIpAddress}:messenger-webhook",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 600,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
     options.AddPolicy("admin-ai", httpContext =>
         RateLimitPartition.GetFixedWindowLimiter(
             $"{httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value}:admin-ai",
@@ -419,6 +430,11 @@ builder.Services.AddScoped<AiAccessGateway>();
 builder.Services.AddSingleton<AiToolRegistry>();
 builder.Services.AddScoped<AiKnowledgeSnapshotService>();
 builder.Services.AddScoped<PublicAiService>();
+builder.Services.AddScoped<MessengerSettingsService>();
+builder.Services.AddScoped<MessengerConversationService>();
+builder.Services.AddHttpClient<IMessengerSender, MessengerSendClient>(client => client.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddSingleton<MessengerInbox>();
+builder.Services.AddHostedService<MessengerWorker>();
 builder.Services.AddScoped<PublicAiContentService>();
 builder.Services.AddSingleton<PublicAiLookupRateGuard>();
 builder.Services.AddScoped<StaffAiService>();
@@ -631,6 +647,7 @@ app.MapNotificationEndpoints();
 app.MapVoucherEndpoints();
 app.MapAdminAiEndpoints();
 app.MapPublicAiEndpoints();
+app.MapMessengerEndpoints();
 app.MapStaffAiEndpoints();
 
 if (app.Configuration.GetValue<bool>("Database:AutoMigrate") || app.Configuration.GetValue<bool>("Database:SeedOnStartup"))

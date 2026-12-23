@@ -48,6 +48,8 @@
                 savingCustomerAccounts: false,
                 residenceUrl: initial.residenceDeclarationLink?.url || '',
                 savingResidence: false,
+                messenger: { enabled: false, pageId: '', appId: '', appSecretConfigured: false, pageAccessTokenConfigured: false, verifyToken: '', webhookPath: '/api/messenger/webhook', pauseHours: 6, welcomeText: '', defaultWelcomeText: '', publicAiEnabled: false, sharedWithBranches: [], ...(initial.messengerSettings || {}), appSecret: '', pageAccessToken: '' },
+                savingMessenger: false,
                 savingPay2s: false,
                 sepay: { enabled: false, bankId: 'ACB', bankAccountNumber: '', qrAccountNumber: '', accountHolder: '', subAccount: '', memoPrefix: '', holdMinutes: 15, settlementGraceMinutes: 3, ...(initial.sePaySettings || {}), webhookKey: '', apiToken: '' },
                 sepayBranches: initial.sePayBranches || [],
@@ -71,6 +73,9 @@
             if (new URLSearchParams(window.location?.search || '').get('tab') === 'pay2s') this.selectTab('pay2s');
         },
         computed: {
+            messengerWebhookUrl() {
+                return `${window.location.origin}${this.messenger.webhookPath}`;
+            },
             sepaySharedAccounts() {
                 // Two branches pointing at the same bank account would send money to one place; warn the owner.
                 const groups = {};
@@ -125,7 +130,7 @@
                 return ({ succeeded: 'Đã ghi nhận', paid_after_expiry: 'Tiền đến muộn', paid_after_expiry_restored: 'Tiền đến muộn · tự xác nhận lại', amount_mismatch: 'Lệch số tiền', unmatched_code: 'Chưa khớp mã', additional_transfer: 'Chuyển thêm lần nữa' })[value] || value;
             },
             selectTab(tab) {
-                if (!['rooms', 'housekeeping', 'booking', 'customer-accounts', 'pay2s', 'notifications', 'residence'].includes(tab)) return;
+                if (!['rooms', 'housekeeping', 'booking', 'customer-accounts', 'pay2s', 'notifications', 'residence', 'messenger'].includes(tab)) return;
                 this.activeTab = tab;
                 if (tab === 'customer-accounts') this.$nextTick(() => this.enhanceCustomerTerms());
                 if (tab === 'notifications') this.$nextTick(() => this.enhanceEmailTemplates());
@@ -214,6 +219,20 @@
                     placeholder: 'Nhập điều khoản đăng ký và sử dụng tài khoản khách…',
                     helpText: 'Nội dung được làm sạch trước khi lưu và mỗi lần thay đổi sẽ tăng phiên bản điều khoản.'
                 });
+            },
+            async saveMessengerSettings() {
+                this.savingMessenger = true;
+                try {
+                    const saved = await DeLongApi.put(`/api/admin/properties/${this.propertyId}/messenger/settings`, {
+                        enabled: this.messenger.enabled, pageId: this.messenger.pageId, appId: this.messenger.appId,
+                        appSecret: this.messenger.appSecret, pageAccessToken: this.messenger.pageAccessToken,
+                        pauseHours: Number(this.messenger.pauseHours || 6), welcomeText: this.messenger.welcomeText
+                    });
+                    this.messenger = { ...saved, appSecret: '', pageAccessToken: '' };
+                    this.notify('Đã lưu cấu hình Messenger.', 'success');
+                } catch (error) {
+                    this.notify(error.message || 'Không thể lưu cấu hình Messenger.', 'error');
+                } finally { this.savingMessenger = false; }
             },
             async saveResidenceLink() {
                 this.savingResidence = true;

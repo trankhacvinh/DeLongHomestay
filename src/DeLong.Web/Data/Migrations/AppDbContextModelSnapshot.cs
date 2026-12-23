@@ -2754,6 +2754,93 @@ namespace DeLong.Web.Data.Migrations
                     b.ToTable("media_assets");
                 });
 
+            modelBuilder.Entity("DeLong.Web.Domain.Entities.MessengerConversation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("BotPausedUntilUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("bot_paused_until_utc");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("DraftToken")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("draft_token");
+
+                    b.Property<string>("LastInboundMid")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("last_inbound_mid");
+
+                    b.Property<DateTime?>("LastStaffAlertAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_staff_alert_at_utc");
+
+                    b.Property<DateTime?>("LastUserMessageAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_user_message_at_utc");
+
+                    b.Property<string>("PageId")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("page_id");
+
+                    b.Property<string>("PauseReason")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("pause_reason");
+
+                    b.Property<string>("PendingText")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("pending_text");
+
+                    b.Property<Guid?>("PropertyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("property_id");
+
+                    b.Property<string>("Psid")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("psid");
+
+                    b.Property<int>("QuotaCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("quota_count");
+
+                    b.Property<DateOnly?>("QuotaDate")
+                        .HasColumnType("date")
+                        .HasColumnName("quota_date");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("Id")
+                        .HasName("p_k_messenger_conversations");
+
+                    b.HasIndex("BotPausedUntilUtc")
+                        .HasDatabaseName("i_x_messenger_conversations_bot_paused_until_utc");
+
+                    b.HasIndex("PropertyId")
+                        .HasDatabaseName("i_x_messenger_conversations_property_id");
+
+                    b.HasIndex("PageId", "Psid")
+                        .IsUnique()
+                        .HasDatabaseName("i_x_messenger_conversations_page_id_psid");
+
+                    b.ToTable("messenger_conversations");
+                });
+
             modelBuilder.Entity("DeLong.Web.Domain.Entities.NotificationEmailOutbox", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3847,6 +3934,82 @@ namespace DeLong.Web.Data.Migrations
                         .HasDatabaseName("i_x_property_gallery_items_property_id_sort_order");
 
                     b.ToTable("property_gallery_items");
+                });
+
+            modelBuilder.Entity("DeLong.Web.Domain.Entities.PropertyMessengerSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AppId")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("app_id");
+
+                    b.Property<string>("AppSecretProtected")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("app_secret_protected");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enabled");
+
+                    b.Property<string>("PageAccessTokenProtected")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("page_access_token_protected");
+
+                    b.Property<string>("PageId")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("page_id");
+
+                    b.Property<int>("PauseHours")
+                        .HasColumnType("integer")
+                        .HasColumnName("pause_hours");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("property_id");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<string>("VerifyToken")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("verify_token");
+
+                    b.Property<string>("WelcomeText")
+                        .IsRequired()
+                        .HasMaxLength(600)
+                        .HasColumnType("character varying(600)")
+                        .HasColumnName("welcome_text");
+
+                    b.HasKey("Id")
+                        .HasName("p_k_property_messenger_settings");
+
+                    b.HasIndex("PageId")
+                        .HasDatabaseName("i_x_property_messenger_settings_page_id");
+
+                    b.HasIndex("PropertyId")
+                        .IsUnique()
+                        .HasDatabaseName("i_x_property_messenger_settings_property_id");
+
+                    b.ToTable("property_messenger_settings");
                 });
 
             modelBuilder.Entity("DeLong.Web.Domain.Entities.PropertyNotification", b =>
@@ -6680,6 +6843,15 @@ namespace DeLong.Web.Data.Migrations
                     b.Navigation("Property");
                 });
 
+            modelBuilder.Entity("DeLong.Web.Domain.Entities.MessengerConversation", b =>
+                {
+                    b.HasOne("DeLong.Web.Domain.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("f_k_messenger_conversations_properties_property_id");
+                });
+
             modelBuilder.Entity("DeLong.Web.Domain.Entities.NotificationEmailOutbox", b =>
                 {
                     b.HasOne("DeLong.Web.Domain.Entities.PropertyNotification", "Notification")
@@ -6879,6 +7051,16 @@ namespace DeLong.Web.Data.Migrations
                         .HasConstraintName("f_k_property_gallery_items_properties_property_id");
 
                     b.Navigation("Property");
+                });
+
+            modelBuilder.Entity("DeLong.Web.Domain.Entities.PropertyMessengerSettings", b =>
+                {
+                    b.HasOne("DeLong.Web.Domain.Entities.Property", null)
+                        .WithOne()
+                        .HasForeignKey("DeLong.Web.Domain.Entities.PropertyMessengerSettings", "PropertyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("f_k_property_messenger_settings_properties_property_id");
                 });
 
             modelBuilder.Entity("DeLong.Web.Domain.Entities.PropertyNotification", b =>

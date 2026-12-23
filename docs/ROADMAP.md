@@ -352,3 +352,11 @@
 - [x] Tùy chọn chi nhánh "Giá cả ngày = đủ các ca ban ngày" (migration `AddFullDayDaytimeOnly`, mặc định tắt nên DeLong không đổi).
 - [x] Tùy chọn chi nhánh "Tính giá theo số khung" (migration `AddSlotPackagePricing`, mặc định tắt nên DeLong không đổi).
 - [x] Lịch công khai: giờ ẩn ngày hôm qua theo chi nhánh, mặc định 02:00 (migration `AddPublicCalendarDayRollover`); khung qua đêm đêm qua vẫn đặt được trước giờ này.
+
+## Chatbot Facebook Messenger (23/12/2026)
+
+- [x] Webhook `/api/messenger/webhook` (xác minh verify token, kiểm `X-Hub-Signature-256`, xử lý nền), dùng lại Trợ lý AI khách hàng: tư vấn, phòng trống + giá, tra cứu booking, gửi link form đặt phòng điền sẵn. Xem [MESSENGER-CHATBOT.md](MESSENGER-CHATBOT.md).
+- [x] Chuyển nhân viên: nhân viên trả lời tay trong hộp thư Fanpage thì bot im theo số giờ cài đặt; khách xin gặp nhân viên hoặc bot lỗi thì báo thông báo admin + Telegram.
+- [x] Nhiều chi nhánh dùng chung một Fanpage: bot hỏi chi nhánh bằng nút chọn nhanh (migration `AddMessengerChatbot`).
+- [ ] Tạo app Meta, nối Fanpage thử, deploy The Chilling, chat thử với tài khoản không có vai trò trong app.
+- [ ] Giai đoạn 2: giữ phòng + QR SePay ngay trong chat, báo xác nhận booking qua Messenger.
