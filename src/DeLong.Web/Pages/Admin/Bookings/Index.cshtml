@@ -45,6 +45,7 @@
             <label>Đến ngày tạo booking<input type="date" v-model="createdTo" v-bind:min="createdFrom || undefined" /></label>
             <button class="btn btn-light" type="button" v-on:click="dateFrom = ''; dateTo = ''; createdFrom = ''; createdTo = ''">Tất cả thời gian</button>
             <div role="status"><strong v-bind:class="{ 'text-danger': filteredDebtSummary.count > 0 }" data-booking-debt-summary>{{ filteredDebtSummary.count }} booking còn nợ · {{ money(filteredDebtSummary.amount) }}</strong><small>Theo bộ lọc hiện tại; không tính đơn hủy/không đến. Ngày tạo booking là ngày khách hoặc nhân viên gửi đặt phòng, độc lập với ngày nhận phòng.</small></div>
+            <div role="status" class="booking-history-window" v-if="loadedSinceUtc" data-booking-history-window><strong>Đang hiện booking từ {{ loadedSinceText() }} và mọi booking còn nợ</strong><small>Booking cũ đã thanh toán xong chưa tải để trang mở nhanh. <button class="btn btn-light btn-sm" type="button" v-bind:disabled="loadingOlder" v-on:click="loadOlderBookings">{{ loadingOlder ? 'Đang tải…' : 'Tải booking cũ hơn' }}</button></small></div>
             <div role="status" data-booking-created-today><strong>Hôm nay tạo mới: {{ createdTodayCount }} lượt đặt</strong><small>Gồm khách tự đặt và nhân viên tạo, kể cả đơn đã hủy. Tính theo ngày tạo, không phụ thuộc bộ lọc.</small></div>
             <p class="text-danger" v-if="dateFrom && dateTo && dateFrom > dateTo">Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.</p>
             <p class="text-danger" v-if="createdFrom && createdTo && createdFrom > createdTo">Ngày tạo bắt đầu phải trước hoặc bằng ngày tạo kết thúc.</p>
@@ -98,7 +99,7 @@
                         <td data-label="Còn lại"><strong class="booking-balance" v-bind:class="{ 'text-success': booking.balanceAmount <= 0, 'text-danger': booking.balanceAmount > 0 }">{{ money(booking.balanceAmount) }}</strong></td>
                         <td data-label="Thao tác"><button class="btn btn-light btn-sm row-action" type="button" v-on:click.stop="openBooking(booking)">Chi tiết</button></td>
                     </tr>
-                    <tr v-if="filteredBookings.length === 0" class="booking-empty-row"><td colspan="8" class="empty-state"><strong>Không tìm thấy lượt đặt</strong>Thử đổi từ khóa hoặc bộ lọc.</td></tr>
+                    <tr v-if="filteredBookings.length === 0" class="booking-empty-row"><td colspan="8" class="empty-state"><strong>Không tìm thấy lượt đặt</strong>Thử đổi từ khóa hoặc bộ lọc.<template v-if="loadedSinceUtc"> Booking trước {{ loadedSinceText() }} đã thanh toán xong chưa được tải: <button class="btn btn-light btn-sm" type="button" v-bind:disabled="loadingOlder" v-on:click="loadOlderBookings">{{ loadingOlder ? 'Đang tải…' : 'Tải booking cũ hơn' }}</button></template></td></tr>
                 </tbody>
             </table>
         </div>

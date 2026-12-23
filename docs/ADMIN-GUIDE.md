@@ -18,6 +18,7 @@ Tài khoản được gán từ 2 chi nhánh trở lên thấy lựa chọn **T�
 - Các trang khác (cấu hình, phòng, giá, tab Từng phòng…) vẫn làm việc trên một chi nhánh; chọn "Tất cả chi nhánh" ở đó sẽ mở Tổng quan.
 - Tài khoản không phải Admin chỉ gộp các chi nhánh mình được gán; Admin xem báo cáo của mọi chi nhánh như trước.
 - `?scope=` trên URL luôn thắng cookie.
+- Danh sách Đặt phòng mặc định chỉ tải booking có giờ trả phòng trong 60 ngày gần đây trở đi + mọi booking còn nợ (`BookingService.GetRecentAndOutstandingAsync`); nút "Tải booking cũ hơn" gọi `GET /bookings?to=` từng chi nhánh, `?history=all` tải hết.
 
 ## Lịch phòng
 

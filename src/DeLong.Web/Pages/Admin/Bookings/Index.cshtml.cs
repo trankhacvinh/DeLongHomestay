@@ -21,7 +21,11 @@ public sealed class IndexModel(
     public bool IsAllScope { get; private set; }
     public IReadOnlyList<CurrentPropertyDto> Properties { get; private set; } = [];
 
-    public async Task<IActionResult> OnGetAsync(Guid? propertyId, string? scope, CancellationToken cancellationToken)
+    /// <summary>Days of history the list loads by default (plus every booking that still owes money).</summary>
+    public const int RecentDays = 60;
+    public DateTime? LoadedSinceUtc { get; private set; }
+
+    public async Task<IActionResult> OnGetAsync(Guid? propertyId, string? scope, string? history, CancellationToken cancellationToken)
     {
         var property = await currentPropertyService.ResolveAsync(User, propertyId, cancellationToken);
         if (property is null) return Forbid();
@@ -36,11 +40,16 @@ public sealed class IndexModel(
         IReadOnlyList<CurrentPropertyDto> targets = IsAllScope ? accessible : [property];
         Properties = targets;
 
+        // Default: the last RecentDays days + anything still owing; ?history=all loads everything.
+        var loadAll = string.Equals(history, "all", StringComparison.OrdinalIgnoreCase);
+        LoadedSinceUtc = loadAll ? null : DateTime.UtcNow.Date.AddDays(-RecentDays);
         var bookings = new List<BookingDto>();
         var rooms = new List<RoomDto>();
         foreach (var target in targets)
         {
-            bookings.AddRange(await bookingService.GetAllAsync(target.Id, null, null, cancellationToken));
+            bookings.AddRange(LoadedSinceUtc is { } since
+                ? await bookingService.GetRecentAndOutstandingAsync(target.Id, since, cancellationToken)
+                : await bookingService.GetAllAsync(target.Id, null, null, cancellationToken));
             rooms.AddRange(await roomService.GetAllAsync(target.Id, cancellationToken));
         }
         if (IsAllScope) bookings = bookings.OrderBy(x => x.CheckInUtc).ToList();
@@ -53,6 +62,7 @@ public sealed class IndexModel(
                 propertyName = property.Name,
                 timeZoneId = property.TimeZoneId,
                 isAllScope = IsAllScope,
+                loadedSinceUtc = LoadedSinceUtc,
                 properties = targets.Select(x => new { x.Id, x.Code, x.Name }),
                 bookings,
                 rooms

@@ -104,6 +104,32 @@ public sealed class ReportingScopeTests
     }
 
     [RoomLockPostgresFact]
+    public async Task Booking_list_loads_recent_and_owing_bookings_by_default()
+    {
+        await using var f = await Fixture.Create();
+        var service = new BookingService(f.Db, new CustomerService(f.Db), new AuditService(f.Db));
+        var room = f.Db.Rooms.First(x => x.PropertyId == f.First.Id);
+        var customer = f.Db.Customers.First(x => x.PropertyId == f.First.Id);
+        Booking Old(string code, decimal amount, BookingStatus status) => new() { PropertyId = f.First.Id, RoomId = room.Id, CustomerId = customer.Id, Code = code,
+            CheckInUtc = new(2020, 1, 1, 3, 0, 0, DateTimeKind.Utc), CheckOutUtc = new(2020, 1, 1, 6, 0, 0, DateTimeKind.Utc), RoomAmount = amount, Status = status };
+        var key = Guid.NewGuid().ToString("N")[..6];
+        var settled = Old("S" + key, 0, BookingStatus.Completed);
+        var owing = Old("O" + key, 200000, BookingStatus.Completed);
+        var cancelled = Old("C" + key, 200000, BookingStatus.Cancelled);
+        f.Db.Bookings.AddRange(settled, owing, cancelled);
+        await f.Db.SaveChangesAsync();
+
+        var since = DateTime.UtcNow.Date.AddDays(-60);
+        var page = await service.GetRecentAndOutstandingAsync(f.First.Id, since);
+        Assert.Contains(page, x => x.Id == owing.Id);
+        Assert.Contains(page, x => x.CheckInUtc.Year == 2033); // upcoming booking from the fixture
+        Assert.DoesNotContain(page, x => x.Id == settled.Id || x.Id == cancelled.Id);
+        var older = await service.GetAllAsync(f.First.Id, null, new DateTimeOffset(since));
+        Assert.Contains(older, x => x.Id == settled.Id);
+        Assert.Contains(older, x => x.Id == cancelled.Id);
+    }
+
+    [RoomLockPostgresFact]
     public async Task All_branch_cookie_left_on_a_shared_browser_does_not_lock_out_a_single_branch_account()
     {
         await using var f = await Fixture.Create();
@@ -148,14 +174,14 @@ public sealed class ReportingScopeTests
                 new RoomService(f.Db), context, paths)
             { PageContext = new PageContext { HttpContext = http, ViewData = new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(
                 new Microsoft.AspNetCore.Mvc.ModelBinding.EmptyModelMetadataProvider(), new Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateDictionary()) } };
-            Assert.IsType<PageResult>(await bookings.OnGetAsync(f.First.Id, null, default));
+            Assert.IsType<PageResult>(await bookings.OnGetAsync(f.First.Id, null, null, default));
             Assert.True(bookings.IsAllScope);
             using var json = JsonDocument.Parse(bookings.PageDataJson);
             var branches = json.RootElement.GetProperty("bookings").EnumerateArray().Select(x => x.GetProperty("propertyId").GetGuid()).Distinct().OrderBy(x => x).ToList();
             Assert.Equal(new[] { f.First.Id, third.Id }.OrderBy(x => x), branches);
 
             http.Request.Headers.Cookie = $"{AdminBranchView.CookieName}=one";
-            Assert.IsType<PageResult>(await bookings.OnGetAsync(f.First.Id, null, default));
+            Assert.IsType<PageResult>(await bookings.OnGetAsync(f.First.Id, null, null, default));
             Assert.False(bookings.IsAllScope);
             using var one = JsonDocument.Parse(bookings.PageDataJson);
             Assert.All(one.RootElement.GetProperty("bookings").EnumerateArray(), x => Assert.Equal(f.First.Id, x.GetProperty("propertyId").GetGuid()));

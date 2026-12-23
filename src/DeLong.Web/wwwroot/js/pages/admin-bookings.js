@@ -57,6 +57,9 @@
                 isAllScope: initial.isAllScope === true,
                 properties: initial.properties || [],
                 branchFilter: '',
+                // Default list = bookings since this time + older ones still owing; null = everything loaded.
+                loadedSinceUtc: initial.loadedSinceUtc || null,
+                loadingOlder: false,
                 bookings: initial.bookings || [],
                 todayDateKey: localDateKey(new Date()),
                 rooms: initial.rooms || [],
@@ -180,6 +183,28 @@
                 const id = bookingId || this.selectedBooking?.id;
                 const booking = (id && this.bookings.find(x => x.id === id)) || this.selectedBooking;
                 return booking?.propertyId || this.propertyId;
+            },
+            loadedSinceText() {
+                return this.loadedSinceUtc ? new Intl.DateTimeFormat('vi-VN', { timeZone, day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(this.loadedSinceUtc)) : '';
+            },
+            // Older settled bookings, fetched only when asked so the page stays light on phones.
+            async loadOlderBookings() {
+                if (!this.loadedSinceUtc || this.loadingOlder) return;
+                this.loadingOlder = true;
+                try {
+                    const branches = this.isAllScope && this.properties.length ? this.properties.map(x => x.id) : [this.propertyId];
+                    const to = encodeURIComponent(this.loadedSinceUtc);
+                    const lists = await Promise.all(branches.map(id => DeLongApi.get(`/api/admin/properties/${id}/bookings?to=${to}`)));
+                    const known = new Set(this.bookings.map(x => x.id));
+                    const older = lists.flat().filter(x => !known.has(x.id));
+                    this.bookings.push(...older);
+                    this.loadedSinceUtc = null;
+                    this.notify(older.length ? `Đã tải thêm ${older.length} booking cũ.` : 'Không còn booking cũ hơn.', 'success');
+                } catch (error) {
+                    this.notify(this.friendlyError(error, 'Không thể tải booking cũ.'), 'error');
+                } finally {
+                    this.loadingOlder = false;
+                }
             },
             branchName(propertyId) {
                 return this.properties.find(x => x.id === propertyId)?.name || '';
