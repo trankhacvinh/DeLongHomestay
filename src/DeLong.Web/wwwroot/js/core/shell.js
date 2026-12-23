@@ -58,9 +58,23 @@
     // }
 
     const propertySwitcher = document.querySelector('[data-property-switcher]');
+    // "Tất cả chi nhánh" is a mode kept in a cookie (AdminBranchView): pages that can combine branches show
+    // every branch; picking one branch returns to one-branch mode. A page-level ?scope= is dropped so the
+    // new choice applies. On a page that only works on one branch, "all" opens Tổng quan instead.
     propertySwitcher?.addEventListener('change', () => {
+        const value = propertySwitcher.value;
+        const secure = window.location.protocol === 'https:' ? '; secure' : '';
+        document.cookie = `delong.branch-view=${value === 'all' ? 'all' : 'one'}; path=/Admin; max-age=15552000; samesite=lax${secure}`;
         const url = new URL(window.location.href);
-        url.searchParams.set('propertyId', propertySwitcher.value);
+        url.searchParams.delete('scope');
+        if (value === 'all') {
+            if (propertySwitcher.dataset.branchAllSupported !== 'true') {
+                window.location.assign('/Admin');
+                return;
+            }
+        } else {
+            url.searchParams.set('propertyId', value);
+        }
         window.location.assign(`${url.pathname}${url.search}${url.hash}`);
     });
 

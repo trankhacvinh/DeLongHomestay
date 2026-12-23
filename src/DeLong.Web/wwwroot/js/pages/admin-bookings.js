@@ -53,6 +53,13 @@
         data() {
             return {
                 propertyId: initial.propertyId,
+                // "Tất cả chi nhánh": bookings of several branches; each keeps its own propertyId.
+                isAllScope: initial.isAllScope === true,
+                properties: initial.properties || [],
+                branchFilter: '',
+                // Default list = bookings since this time + older ones still owing; null = everything loaded.
+                loadedSinceUtc: initial.loadedSinceUtc || null,
+                loadingOlder: false,
                 bookings: initial.bookings || [],
                 todayDateKey: localDateKey(new Date()),
                 rooms: initial.rooms || [],
@@ -102,6 +109,7 @@
                 if (this.dateFrom && this.dateTo && this.dateFrom > this.dateTo) return [];
                 if (this.createdFrom && this.createdTo && this.createdFrom > this.createdTo) return [];
                 const rows = this.bookings.filter(booking => {
+                    if (this.branchFilter && booking.propertyId !== this.branchFilter) return false;
                     if (this.creationOriginFilter !== '' && Number(booking.creationOrigin ?? 0) !== Number(this.creationOriginFilter)) return false;
                     if (this.debtOnly && ([5, 6].includes(Number(booking.status)) || Number(booking.balanceAmount || 0) <= 0)) return false;
                     if (this.createdFrom || this.createdTo) {
@@ -137,7 +145,9 @@
                 });
             },
             editableStayRooms() {
+                const branch = this.selectedBooking?.propertyId;
                 return this.rooms
+                    .filter(room => !branch || !room.propertyId || room.propertyId === branch)
                     .filter(room => room.isActive || room.id === this.selectedBooking?.roomId)
                     .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
             },
@@ -168,6 +178,37 @@
             if (booking) void this.openBooking(booking);
         },
         methods: {
+            // The branch a booking belongs to; all API calls for it go to that branch.
+            bookingPropertyId(bookingId) {
+                const id = bookingId || this.selectedBooking?.id;
+                const booking = (id && this.bookings.find(x => x.id === id)) || this.selectedBooking;
+                return booking?.propertyId || this.propertyId;
+            },
+            loadedSinceText() {
+                return this.loadedSinceUtc ? new Intl.DateTimeFormat('vi-VN', { timeZone, day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(this.loadedSinceUtc)) : '';
+            },
+            // Older settled bookings, fetched only when asked so the page stays light on phones.
+            async loadOlderBookings() {
+                if (!this.loadedSinceUtc || this.loadingOlder) return;
+                this.loadingOlder = true;
+                try {
+                    const branches = this.isAllScope && this.properties.length ? this.properties.map(x => x.id) : [this.propertyId];
+                    const to = encodeURIComponent(this.loadedSinceUtc);
+                    const lists = await Promise.all(branches.map(id => DeLongApi.get(`/api/admin/properties/${id}/bookings?to=${to}`)));
+                    const known = new Set(this.bookings.map(x => x.id));
+                    const older = lists.flat().filter(x => !known.has(x.id));
+                    this.bookings.push(...older);
+                    this.loadedSinceUtc = null;
+                    this.notify(older.length ? `Đã tải thêm ${older.length} booking cũ.` : 'Không còn booking cũ hơn.', 'success');
+                } catch (error) {
+                    this.notify(this.friendlyError(error, 'Không thể tải booking cũ.'), 'error');
+                } finally {
+                    this.loadingOlder = false;
+                }
+            },
+            branchName(propertyId) {
+                return this.properties.find(x => x.id === propertyId)?.name || '';
+            },
             money(value) {
                 return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(value || 0);
             },
@@ -256,7 +297,7 @@
                 this.savingCustomerRisk = true;
                 try {
                     const customer = await DeLongApi.put(
-                        `/api/admin/properties/${this.propertyId}/customers/${this.selectedBooking.customerId}/internal-profile`,
+                        `/api/admin/properties/${this.bookingPropertyId()}/customers/${this.selectedBooking.customerId}/internal-profile`,
                         {
                             note: this.customerRiskForm.note || null,
                             isBlacklisted: this.customerRiskForm.isBlacklisted,
@@ -281,7 +322,7 @@
             },
             async loadPay2SIntent(bookingId) {
                 try {
-                    this.pay2sIntent = await DeLongApi.get(`/api/admin/properties/${this.propertyId}/pay2s/bookings/${bookingId}/latest-intent`);
+                    this.pay2sIntent = await DeLongApi.get(`/api/admin/properties/${this.bookingPropertyId(bookingId)}/pay2s/bookings/${bookingId}/latest-intent`);
                 } catch (error) {
                     if (error?.status === 204 || error?.status === 404) this.pay2sIntent = null;
                     else this.notify(this.friendlyError(error, 'Không thể tải trạng thái thanh toán.'), 'error');
@@ -296,7 +337,7 @@
                         : 'Chuyển booking sang phòng/thời gian mới và xác nhận?')) return;
                 this.saving = true;
                 try {
-                    await DeLongApi.post(`/api/admin/properties/${this.propertyId}/pay2s/intents/${this.pay2sIntent.id}/resolve-late`, {
+                    await DeLongApi.post(`/api/admin/properties/${this.bookingPropertyId()}/pay2s/intents/${this.pay2sIntent.id}/resolve-late`, {
                         action,
                         note: this.lateResolution.note || null,
                         roomId: action === 'move' ? this.lateResolution.roomId : null,
@@ -312,7 +353,7 @@
                 this.guestDetails = { loading: true, error: '', customerEmail: '', guestCount: 1, maxGuests: 1, policyAccepted: false, documents: [], checkInEmail: null };
                 try {
                     const details = await DeLongApi.get(
-                        `/api/admin/properties/${this.propertyId}/bookings/${bookingId}/guest-details`);
+                        `/api/admin/properties/${this.bookingPropertyId(bookingId)}/bookings/${bookingId}/guest-details`);
                     if (this.selectedBooking?.id !== bookingId) return;
                     this.guestDetails = {
                         ...details,
@@ -334,7 +375,7 @@
                 this.sendingCheckInEmail = true;
                 try {
                     const status = await DeLongApi.post(
-                        `/api/admin/properties/${this.propertyId}/bookings/${this.selectedBooking.id}/guest-details/check-in-email`, {});
+                        `/api/admin/properties/${this.bookingPropertyId()}/bookings/${this.selectedBooking.id}/guest-details/check-in-email`, {});
                     this.guestDetails.checkInEmail = status;
                     this.notify('Đã xếp hàng gửi hướng dẫn check-in.', 'success');
                 } catch (error) {
@@ -353,7 +394,7 @@
                 return this.guestDetails.documents.some(document => document.side === side);
             },
             identityUrl(bookingId, side) {
-                return `/api/admin/properties/${this.propertyId}/bookings/${bookingId}/identity-documents/${side}`;
+                return `/api/admin/properties/${this.bookingPropertyId(bookingId)}/bookings/${bookingId}/identity-documents/${side}`;
             },
             closeDetail() {
                 if (this.saving) return;
@@ -400,7 +441,7 @@
                 this.saving = true;
                 try {
                     const updated = await DeLongApi.put(
-                        `/api/admin/properties/${this.propertyId}/bookings/${booking.id}`,
+                        `/api/admin/properties/${this.bookingPropertyId(booking.id)}/bookings/${booking.id}`,
                         {
                             roomId: this.stayForm.roomId,
                             customerId: booking.customerId,
@@ -435,7 +476,7 @@
                 this.loadingPayments = true;
                 try {
                     this.payments = await DeLongApi.get(
-                        `/api/admin/properties/${this.propertyId}/bookings/${this.selectedBooking.id}/payments`);
+                        `/api/admin/properties/${this.bookingPropertyId()}/bookings/${this.selectedBooking.id}/payments`);
                 } catch (error) {
                     this.notify(this.friendlyError(error, 'Không thể tải thanh toán.'), 'error');
                 } finally {
@@ -445,7 +486,7 @@
             async reloadSelectedBooking() {
                 if (!this.selectedBooking) return;
                 const updated = await DeLongApi.get(
-                    `/api/admin/properties/${this.propertyId}/bookings/${this.selectedBooking.id}`);
+                    `/api/admin/properties/${this.bookingPropertyId()}/bookings/${this.selectedBooking.id}`);
                 const index = this.bookings.findIndex(x => x.id === updated.id);
                 if (index >= 0) this.bookings.splice(index, 1, updated);
                 this.selectedBooking = updated;
@@ -460,7 +501,7 @@
                 this.saving = true;
                 try {
                     const status = Number(this.selectedBooking.status);
-                    const intent = await DeLongApi.post(`/api/admin/properties/${this.propertyId}/pay2s/intents`, {
+                    const intent = await DeLongApi.post(`/api/admin/properties/${this.bookingPropertyId()}/pay2s/intents`, {
                         bookingId: this.selectedBooking.id,
                         cancelBookingOnExpiry: status === 0 || status === 1
                     });
@@ -479,7 +520,7 @@
                 this.saving = true;
                 try {
                     const payment = await DeLongApi.post(
-                        `/api/admin/properties/${this.propertyId}/bookings/${this.selectedBooking.id}/payments`,
+                        `/api/admin/properties/${this.bookingPropertyId()}/bookings/${this.selectedBooking.id}/payments`,
                         {
                             type: Number(this.paymentForm.type),
                             method: Number(this.paymentForm.method),
@@ -508,7 +549,7 @@
                 this.saving = true;
                 try {
                     const updated = await DeLongApi.post(
-                        `/api/admin/properties/${this.propertyId}/payments/${this.voidEditor.payment.id}/void`,
+                        `/api/admin/properties/${this.bookingPropertyId()}/payments/${this.voidEditor.payment.id}/void`,
                         { reason: this.voidEditor.reason });
                     const index = this.payments.findIndex(x => x.id === updated.id);
                     if (index >= 0) this.payments.splice(index, 1, updated);
@@ -615,7 +656,7 @@
                 this.saving = true;
                 try {
                     const updated = await DeLongApi.post(
-                        `/api/admin/properties/${this.propertyId}/bookings/${this.selectedBooking.id}/status`,
+                        `/api/admin/properties/${this.bookingPropertyId()}/bookings/${this.selectedBooking.id}/status`,
                         { status, ...(extraBody || {}) });
                     const index = this.bookings.findIndex(x => x.id === updated.id);
                     if (index >= 0) this.bookings.splice(index, 1, updated);

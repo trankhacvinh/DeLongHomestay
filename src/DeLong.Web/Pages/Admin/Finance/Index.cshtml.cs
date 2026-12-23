@@ -24,9 +24,11 @@ public sealed class IndexModel(
         string? scope,
         CancellationToken cancellationToken)
     {
+        (propertyId, scope) = await currentPropertyService.ApplyBranchViewAsync(User, propertyId, scope, cancellationToken);
         var context = await LoadFinanceAsync(month, period, date, propertyId, scope, cancellationToken);
         if (context is null) return Forbid();
         PropertyId = context.WorkingProperty.Id;
+        AdminBranchView.Mark(this, context.ScopeKey == "all");
 
         PageDataJson = JsonSerializer.Serialize(
             new
@@ -59,6 +61,7 @@ public sealed class IndexModel(
         string? scope,
         CancellationToken cancellationToken)
     {
+        (propertyId, scope) = await currentPropertyService.ApplyBranchViewAsync(User, propertyId, scope, cancellationToken);
         var context = await LoadFinanceAsync(month, period, date, propertyId, scope, cancellationToken);
         if (context is null) return Forbid();
         var propertyNames = context.AccessibleProperties.ToDictionary(x => x.Id, x => x.Name);

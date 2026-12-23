@@ -17,7 +17,7 @@
                 <form method="get" class="m-0 flex-fill">
                     <input type="hidden" name="propertyId" value="@Model.PropertyId" />
                     <select name="scope" class="form-select" aria-label="Phạm vi cơ sở" onchange="this.form.submit()">
-                        @if (User.IsInRole("Admin"))
+                        @if (Model.Properties.Count > 1)
                         {
                             <option value="all" selected="@Model.IsAllScope">Tất cả cơ sở</option>
                         }

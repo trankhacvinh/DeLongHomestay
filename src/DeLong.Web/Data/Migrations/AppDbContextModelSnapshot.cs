@@ -3658,6 +3658,12 @@ namespace DeLong.Web.Data.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("name");
 
+                    b.Property<int>("PublicCalendarDayRolloverMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(120)
+                        .HasColumnName("public_calendar_day_rollover_minutes");
+
                     b.Property<bool>("PublicCalendarMobileAllRooms")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")

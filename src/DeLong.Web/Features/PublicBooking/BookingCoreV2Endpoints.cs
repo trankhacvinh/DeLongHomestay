@@ -252,7 +252,7 @@ public static class BookingCoreV2Endpoints
         policyGroup.MapGet("/calendar-layout", async (Guid propertyId, AppDbContext db, CancellationToken ct) =>
         {
             var value = await db.Properties.AsNoTracking().Where(x => x.Id == propertyId)
-                .Select(x => new PublicCalendarLayoutRequest(x.PublicCalendarMobileAllRooms, x.PublicMinimumRemainingMinutes)).SingleOrDefaultAsync(ct);
+                .Select(x => new PublicCalendarLayoutRequest(x.PublicCalendarMobileAllRooms, x.PublicMinimumRemainingMinutes, x.PublicCalendarDayRolloverMinutes)).SingleOrDefaultAsync(ct);
             return value is null ? Results.NotFound() : Results.Ok(value);
         });
         policyGroup.MapPut("/calendar-layout", async (Guid propertyId, PublicCalendarLayoutRequest request, AppDbContext db, CancellationToken ct) =>
@@ -261,10 +261,13 @@ public static class BookingCoreV2Endpoints
             if (property is null) return Results.NotFound();
             if (request.MinimumRemainingMinutes is < 0 or > 720)
                 return Problem("invalid_remaining_minutes", "Ngưỡng thời gian còn lại phải từ 0 đến 720 phút.", StatusCodes.Status400BadRequest);
+            if (request.DayRolloverMinutes is < 0 or > PublicCalendarDay.MaxRolloverMinutes)
+                return Problem("invalid_day_rollover", "Giờ ẩn ngày hôm qua phải từ 00:00 đến 12:00.", StatusCodes.Status400BadRequest);
             property.PublicCalendarMobileAllRooms = request.AllRoomsOnMobile;
             if (request.MinimumRemainingMinutes.HasValue) property.PublicMinimumRemainingMinutes = request.MinimumRemainingMinutes.Value;
+            if (request.DayRolloverMinutes.HasValue) property.PublicCalendarDayRolloverMinutes = request.DayRolloverMinutes.Value;
             await db.SaveChangesAsync(ct);
-            return Results.Ok(request);
+            return Results.Ok(new PublicCalendarLayoutRequest(property.PublicCalendarMobileAllRooms, property.PublicMinimumRemainingMinutes, property.PublicCalendarDayRolloverMinutes));
         }).AddEndpointFilter<ApiAntiforgeryFilter>();
 
         policyGroup.MapGet("/", async (
@@ -614,4 +617,4 @@ public static class BookingCoreV2Endpoints
 
 public sealed record ClaimStagedIdentityRequest(string? StagingKey, string[]? Sides);
 
-public sealed record PublicCalendarLayoutRequest(bool AllRoomsOnMobile, int? MinimumRemainingMinutes = null);
+public sealed record PublicCalendarLayoutRequest(bool AllRoomsOnMobile, int? MinimumRemainingMinutes = null, int? DayRolloverMinutes = null);

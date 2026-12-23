@@ -22,6 +22,10 @@
             <div class="page-eyebrow">Vận hành đặt phòng</div>
             <h1>Đặt phòng</h1>
             <p>Tra cứu lượt đặt, theo dõi công nợ và xử lý trạng thái từ lúc giữ phòng đến khi khách trả phòng.</p>
+            @if (Model.IsAllScope)
+            {
+                <p class="booking-all-branches-note"><strong>Đang xem tất cả chi nhánh</strong> (@string.Join(", ", Model.Properties.Select(x => x.Code))). Mỗi booking được xử lý theo chi nhánh của nó.</p>
+            }
         </div>
         @if (User.IsInRole("Admin") || User.IsInRole("Manager") || User.IsInRole("Staff"))
         {
@@ -41,6 +45,7 @@
             <label>Đến ngày tạo booking<input type="date" v-model="createdTo" v-bind:min="createdFrom || undefined" /></label>
             <button class="btn btn-light" type="button" v-on:click="dateFrom = ''; dateTo = ''; createdFrom = ''; createdTo = ''">Tất cả thời gian</button>
             <div role="status"><strong v-bind:class="{ 'text-danger': filteredDebtSummary.count > 0 }" data-booking-debt-summary>{{ filteredDebtSummary.count }} booking còn nợ · {{ money(filteredDebtSummary.amount) }}</strong><small>Theo bộ lọc hiện tại; không tính đơn hủy/không đến. Ngày tạo booking là ngày khách hoặc nhân viên gửi đặt phòng, độc lập với ngày nhận phòng.</small></div>
+            <div role="status" class="booking-history-window" v-if="loadedSinceUtc" data-booking-history-window><strong>Đang hiện booking từ {{ loadedSinceText() }} và mọi booking còn nợ</strong><small>Booking cũ đã thanh toán xong chưa tải để trang mở nhanh. <button class="btn btn-light btn-sm" type="button" v-bind:disabled="loadingOlder" v-on:click="loadOlderBookings">{{ loadingOlder ? 'Đang tải…' : 'Tải booking cũ hơn' }}</button></small></div>
             <div role="status" data-booking-created-today><strong>Hôm nay tạo mới: {{ createdTodayCount }} lượt đặt</strong><small>Gồm khách tự đặt và nhân viên tạo, kể cả đơn đã hủy. Tính theo ngày tạo, không phụ thuộc bộ lọc.</small></div>
             <p class="text-danger" v-if="dateFrom && dateTo && dateFrom > dateTo">Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.</p>
             <p class="text-danger" v-if="createdFrom && createdTo && createdFrom > createdTo">Ngày tạo bắt đầu phải trước hoặc bằng ngày tạo kết thúc.</p>
@@ -48,6 +53,10 @@
         <div class="entity-toolbar booking-toolbar">
             <div class="entity-toolbar-main booking-toolbar-main">
                 <input class="search-input" v-model.trim="search" placeholder="Tìm mã, khách, SĐT hoặc phòng..." aria-label="Tìm lượt đặt phòng" />
+                <select class="filter-select" v-if="isAllScope" v-model="branchFilter" aria-label="Lọc chi nhánh">
+                    <option value="">Tất cả chi nhánh</option>
+                    <option v-for="branch in properties" v-bind:key="branch.id" v-bind:value="branch.id">{{ branch.name }}</option>
+                </select>
                 <select class="filter-select" v-model="statusFilter" aria-label="Lọc trạng thái">
                     <option value="">Tất cả trạng thái</option>
                     <option value="0">Yêu cầu</option>
@@ -83,14 +92,14 @@
                         <td data-label="Khách hàng">
                             <div class="entity-cell"><span class="entity-avatar">{{ (booking.customerName || '?').charAt(0) }}</span><div class="entity-copy"><strong>{{ booking.customerName }}</strong><span>{{ booking.customerPhone }}</span></div></div>
                         </td>
-                        <td data-label="Phòng"><span class="room-badge">{{ booking.roomName }}</span></td>
+                        <td data-label="Phòng"><span class="room-badge">{{ booking.roomName }}</span><div class="tiny muted" v-if="isAllScope" data-booking-branch>{{ branchName(booking.propertyId) }}</div></td>
                         <td data-label="Thời gian"><strong class="booking-time-main">{{ dateTimeText(booking.checkInUtc) }}</strong><div class="tiny muted booking-time-sub">đến {{ dateTimeText(booking.checkOutUtc) }}</div></td>
                         <td data-label="Trạng thái"><span class="pill" v-bind:class="statusClass(booking.status)">{{ statusText(booking.status) }}</span></td>
                         <td data-label="Thanh toán"><div class="money-stack"><strong>{{ money(booking.totalAmount) }}</strong><span>Đã thu {{ money(booking.paidAmount) }}</span></div></td>
                         <td data-label="Còn lại"><strong class="booking-balance" v-bind:class="{ 'text-success': booking.balanceAmount <= 0, 'text-danger': booking.balanceAmount > 0 }">{{ money(booking.balanceAmount) }}</strong></td>
                         <td data-label="Thao tác"><button class="btn btn-light btn-sm row-action" type="button" v-on:click.stop="openBooking(booking)">Chi tiết</button></td>
                     </tr>
-                    <tr v-if="filteredBookings.length === 0" class="booking-empty-row"><td colspan="8" class="empty-state"><strong>Không tìm thấy lượt đặt</strong>Thử đổi từ khóa hoặc bộ lọc.</td></tr>
+                    <tr v-if="filteredBookings.length === 0" class="booking-empty-row"><td colspan="8" class="empty-state"><strong>Không tìm thấy lượt đặt</strong>Thử đổi từ khóa hoặc bộ lọc.<template v-if="loadedSinceUtc"> Booking trước {{ loadedSinceText() }} đã thanh toán xong chưa được tải: <button class="btn btn-light btn-sm" type="button" v-bind:disabled="loadingOlder" v-on:click="loadOlderBookings">{{ loadingOlder ? 'Đang tải…' : 'Tải booking cũ hơn' }}</button></template></td></tr>
                 </tbody>
             </table>
         </div>
@@ -99,7 +108,7 @@
     <div class="modal-backdrop" v-if="detail.open" v-on:click.self="closeDetail">
         <section class="modal-card booking-editor" role="dialog" aria-modal="true" v-if="selectedBooking">
             <div class="modal-head">
-                <div><h2>{{ selectedBooking.code }}</h2><p class="small muted">{{ selectedBooking.customerName }} · {{ selectedBooking.roomName }}</p></div>
+                <div><h2>{{ selectedBooking.code }}</h2><p class="small muted">{{ selectedBooking.customerName }} · {{ selectedBooking.roomName }}<template v-if="isAllScope"> · {{ branchName(selectedBooking.propertyId) }}</template></p></div>
                 <button class="icon-btn" type="button" v-on:click="closeDetail" aria-label="Đóng">×</button>
             </div>
 <partial name="_BookingHistorySummary" />

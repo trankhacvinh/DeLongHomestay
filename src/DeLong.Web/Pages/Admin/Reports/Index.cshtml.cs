@@ -22,9 +22,11 @@ public sealed class IndexModel(
         string? scope,
         CancellationToken cancellationToken)
     {
+        (propertyId, scope) = await currentPropertyService.ApplyBranchViewAsync(User, propertyId, scope, cancellationToken);
         var context = await LoadReportAsync(month, propertyId, scope, cancellationToken);
         if (context is null) return Forbid();
         PropertyId = context.WorkingProperty.Id;
+        AdminBranchView.Mark(this, context.ScopeKey == "all");
 
         PageDataJson = JsonSerializer.Serialize(
             new
@@ -36,7 +38,7 @@ public sealed class IndexModel(
                 scope = context.ScopeKey,
                 scopeName = context.ScopeName,
                 properties = context.AccessibleProperties,
-                canViewAllProperties = User.IsInRole("Admin"),
+                canViewAllProperties = context.AccessibleProperties.Count > 1,
                 report = context.Report
             },
             new JsonSerializerOptions(JsonSerializerDefaults.Web));
@@ -49,6 +51,7 @@ public sealed class IndexModel(
         string? scope,
         CancellationToken cancellationToken)
     {
+        (propertyId, scope) = await currentPropertyService.ApplyBranchViewAsync(User, propertyId, scope, cancellationToken);
         var context = await LoadReportAsync(month, propertyId, scope, cancellationToken);
         if (context is null) return Forbid();
         var file = excelExportService.Create(context.Report, context.ScopeName, context.Month);

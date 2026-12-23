@@ -258,7 +258,8 @@
             from: today,
             width: clamp(Number(prefs.width) || 150, MIN_WIDTH, MAX_WIDTH),
             // Start on the branch chosen for the page (only its rooms); other branches stay in the picker.
-            scope: options.propertyId || pagePropertyId() || (typeof prefs.scope === 'string' ? prefs.scope : ''),
+            // In the top bar's "Tất cả chi nhánh" mode every branch shows from the start.
+            scope: document.body?.dataset.branchView === 'all' ? '' : (options.propertyId || pagePropertyId() || (typeof prefs.scope === 'string' ? prefs.scope : '')),
             onlyFree: prefs.onlyFree !== false,
             data: null,
             grid: null,

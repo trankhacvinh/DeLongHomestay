@@ -23,6 +23,17 @@ public sealed class CurrentPropertyService(
         {
             var working = await ResolveAsync(user, requestedPropertyId, cancellationToken);
             if (working is null) return null;
+            // An account assigned to several branches may read them together (or one of them); it never
+            // sees a branch it is not assigned to. A single-branch account stays on its own branch.
+            var assigned = await GetAccessibleAsync(user, cancellationToken);
+            if (assigned.Count > 1)
+            {
+                if (string.Equals(scope, "all", StringComparison.OrdinalIgnoreCase)) return new(working, working, assigned, true);
+                if (string.IsNullOrWhiteSpace(scope)) return new(working, working, assigned, false);
+                if (!Guid.TryParse(scope, out var assignedId)) return null;
+                var picked = assigned.SingleOrDefault(x => x.Id == assignedId);
+                return picked is null ? null : new(working, picked, assigned, false);
+            }
             if (!string.IsNullOrWhiteSpace(scope) && (!Guid.TryParse(scope, out var scopedId) || scopedId != working.Id)) return null;
             return new(working, working, [working], false);
         }
@@ -37,6 +48,26 @@ public sealed class CurrentPropertyService(
         if (!Guid.TryParse(scope, out var selectedId)) return null;
         var selected = properties.SingleOrDefault(x => x.Id == selectedId);
         return selected is null ? null : new(workingProperty, selected, properties, false);
+    }
+
+    /// <summary>
+    /// Applies the top-bar branch view (<see cref="AdminBranchView"/>) to a page that can show every branch:
+    /// with no explicit <paramref name="scope"/>, all-branch mode gives "all" and one-branch mode gives the
+    /// working branch. The working branch also fills a missing <paramref name="propertyId"/>.
+    /// </summary>
+    public async Task<(Guid? PropertyId, string? Scope)> ApplyBranchViewAsync(ClaimsPrincipal user, Guid? propertyId,
+        string? scope, CancellationToken cancellationToken = default)
+    {
+        if (!string.IsNullOrWhiteSpace(scope)) return (propertyId, scope);
+        var mode = AdminBranchView.Mode(httpContextAccessor.HttpContext);
+        if (mode is null) return (propertyId, scope);
+        var working = await ResolveAsync(user, propertyId, cancellationToken);
+        if (working is null) return (propertyId, scope);
+        // The cookie belongs to the browser, not the account: on a shared computer an account with a single
+        // branch may find "all" left by someone else. It then simply sees its own branch instead of a 403.
+        if (mode == AdminBranchView.All && !user.IsInRole("Admin") && (await GetAccessibleAsync(user, cancellationToken)).Count < 2)
+            return (working.Id, working.Id.ToString());
+        return (working.Id, AdminBranchView.EffectiveScope(httpContextAccessor.HttpContext, null, working.Id));
     }
 
     public async Task<CurrentPropertyDto?> ResolveAsync(

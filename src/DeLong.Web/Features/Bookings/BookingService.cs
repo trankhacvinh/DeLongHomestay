@@ -29,6 +29,25 @@ public sealed class BookingService(
         var query = db.Bookings.AsNoTracking().Where(x => x.PropertyId == propertyId);
         if (from.HasValue) { var utc = from.Value.UtcDateTime; query = query.Where(x => x.CheckOutUtc > utc); }
         if (to.HasValue) { var utc = to.Value.UtcDateTime; query = query.Where(x => x.CheckInUtc < utc); }
+        return await LoadListAsync(propertyId, query, cancellationToken);
+    }
+
+    /// <summary>
+    /// The booking list's default page: bookings still running after <paramref name="sinceUtc"/> (check-out later
+    /// than it) plus every older booking that still owes money (not cancelled / no-show). Older settled bookings
+    /// are loaded on demand with <see cref="GetAllAsync"/> (to = sinceUtc), so the page stays small as data grows.
+    /// </summary>
+    public async Task<IReadOnlyList<BookingDto>> GetRecentAndOutstandingAsync(Guid propertyId, DateTime sinceUtc, CancellationToken cancellationToken = default)
+    {
+        var query = db.Bookings.AsNoTracking().Where(x => x.PropertyId == propertyId && (x.CheckOutUtc > sinceUtc ||
+            (x.Status != BookingStatus.Cancelled && x.Status != BookingStatus.NoShow &&
+             x.RoomAmount + x.SpecialSurchargeAmount + x.ExtraAmount - x.DiscountAmount
+                 - x.Payments.Where(p => !p.IsVoided).Sum(p => p.Type == PaymentType.Receipt ? p.Amount : -p.Amount) > 0)));
+        return await LoadListAsync(propertyId, query, cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<BookingDto>> LoadListAsync(Guid propertyId, IQueryable<Booking> query, CancellationToken cancellationToken)
+    {
         var bookings = await Project(query.OrderBy(x => x.CheckInUtc)).ToListAsync(cancellationToken);
         var displays = await BookingScheduleDisplay.LoadAsync(db, propertyId, bookings.Select(x => x.Id).ToArray(), cancellationToken);
         var origins = await BookingCreationOriginResolver.LoadAsync(db, propertyId, bookings.Select(x => x.Id).ToArray(), cancellationToken);

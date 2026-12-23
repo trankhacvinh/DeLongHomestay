@@ -15,8 +15,10 @@ public sealed class IndexModel(CancellationService service, CurrentPropertyServi
 
     public async Task<IActionResult> OnGetAsync(Guid? propertyId, string? scope, CancellationToken cancellationToken)
     {
+        (propertyId, scope) = await properties.ApplyBranchViewAsync(User, propertyId, scope, cancellationToken);
         var resolved = await service.ResolveScopeAsync(User, properties, propertyId, scope, cancellationToken);
         if (resolved is null) return Forbid();
+        AdminBranchView.Mark(this, resolved.IsAll);
         var zone = TimeZoneInfo.FindSystemTimeZoneById(resolved.WorkingProperty.TimeZoneId);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zone));
         var from = new DateOnly(today.Year, today.Month, 1);
