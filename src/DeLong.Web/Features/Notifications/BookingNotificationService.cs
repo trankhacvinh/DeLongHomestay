@@ -128,6 +128,53 @@ public sealed class BookingNotificationService(
         }
     }
 
+    /// <summary>A Messenger guest needs a person (asked for one, or the bot could not answer).</summary>
+    public async Task NotifyMessengerHandoffAsync(
+        Guid propertyId,
+        string pageId,
+        string psid,
+        string reason,
+        string? guestText,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var propertyName = await db.Properties.AsNoTracking()
+                .Where(x => x.Id == propertyId).Select(x => x.Name).SingleOrDefaultAsync(cancellationToken) ?? string.Empty;
+            var inboxUrl = $"https://business.facebook.com/latest/inbox/all?asset_id={Uri.EscapeDataString(pageId)}";
+            var guestTail = psid.Length > 4 ? psid[^4..] : psid;
+            var notification = new PropertyNotification
+            {
+                PropertyId = propertyId,
+                BookingId = null,
+                Type = Truncate($"messenger-handoff:{psid}:{DateTime.UtcNow:yyyyMMddHHmm}", 50),
+                Title = "Khách Messenger cần nhân viên",
+                Message = Truncate($"{reason}. Khách …{guestTail}" +
+                    (string.IsNullOrWhiteSpace(guestText) ? "" : $": “{guestText.Trim()}”"), 1200),
+                ActionUrl = inboxUrl
+            };
+            db.Add(notification);
+            var lines = new List<string>
+            {
+                $"💬 {propertyName} · KHÁCH MESSENGER CẦN NHÂN VIÊN", string.Empty,
+                reason,
+                $"Khách: …{guestTail}"
+            };
+            if (!string.IsNullOrWhiteSpace(guestText)) lines.Add($"Tin nhắn: {Truncate(guestText.Trim(), 500)}");
+            lines.Add(string.Empty);
+            lines.Add("Bot đã tạm dừng với khách này. Trả lời trong hộp thư Fanpage:");
+            lines.Add(inboxUrl);
+            await AddTelegramOutboxIfEnabledAsync(propertyId, notification, string.Join(Environment.NewLine, lines), cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+            realtimeBroker.Publish(new NotificationRealtimeEvent(notification.Id, propertyId, notification.Type, notification.CreatedAtUtc));
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Could not create Messenger handoff notification in property {PropertyId}.", propertyId);
+            DetachPendingNotificationEntries();
+        }
+    }
+
     public async Task NotifyBookingCreatedAsync(Guid propertyId, Guid bookingId, CancellationToken cancellationToken = default)
     {
         try

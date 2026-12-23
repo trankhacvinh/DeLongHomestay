@@ -145,3 +145,8 @@ Migration `AddMobileCalendarAndTelegramEvents`: `properties.public_calendar_mobi
 `properties.public_minimum_remaining_minutes`: integer NOT NULL DEFAULT 120, miền cấu hình 0–720 phút (0 tắt). Chỉ chặn bán online khung đã bị lấn; tính theo khoảng liền mạch sau buffer dọn phòng. Migration AddPublicMinimumRemainingMinutes không sửa dữ liệu booking/payment/block. Chi tiết tại HOUSEKEEPING-CALENDAR-FEEDBACK-2026-10-17.md.
 
 `DataRoot/slot-overlap-lock-settings/{propertyId}.json` (`SlotOverlapLockSettingsStore`, không migration): `{ enabled, toleranceMinutes }`, mặc định tắt. Khi bật ("Khóa cả khung"), khung giờ bị booking (cộng 30 phút dọn phòng) hoặc lịch khóa phòng lấn quá `toleranceMinutes` (0–240) sẽ không bán online (lịch công khai, kiểm tra lúc gửi đơn, danh sách hạng phòng còn trống). Admin overview DTO trả `overlapLock` trên slot để Tổng quan tô xám và Phòng trống bỏ qua; nhân viên vẫn tạo booking tay được. Nhận sớm có phí vẫn dùng được phần trống của khung bị khóa.
+
+## 23/12/2026 — chatbot Facebook Messenger
+
+- `property_messenger_settings`: một dòng/chi nhánh (`property_id` unique): `enabled`, `page_id`, `app_id`, `app_secret_protected`, `page_access_token_protected` (Data Protection), `verify_token`, `pause_hours`, `welcome_text`. Nhiều chi nhánh có thể cùng `page_id`.
+- `messenger_conversations`: unique (`page_id`, `psid`); `property_id` (null tới khi khách chọn chi nhánh, SetNull khi xóa chi nhánh), `draft_token`, `pending_text`, `last_inbound_mid`, `last_user_message_at_utc`, `bot_paused_until_utc`, `pause_reason`, `last_staff_alert_at_utc`, `quota_date`, `quota_count`. Không lưu nội dung chat.
