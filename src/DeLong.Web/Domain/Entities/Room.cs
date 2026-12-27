@@ -11,6 +11,8 @@ public sealed class Room : EntityBase
     public string Name { get; set; } = string.Empty;
     public string? Slug { get; set; }
     public string? ShortDescription { get; set; }
+    /// <summary>Short per-room note shown under the room name on the public calendar, e.g. "Có bồn tắm và bếp".</summary>
+    public string? CalendarNote { get; set; }
     public string? DescriptionHtml { get; set; }
     public string? GuestGuideHtml { get; set; }
     public bool IsPublished { get; set; }

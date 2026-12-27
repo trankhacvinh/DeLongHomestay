@@ -112,6 +112,8 @@ public sealed class RoomContentService(AppDbContext db, IRoomImageStorage imageS
 
         var shortDescription = Clean(request.ShortDescription);
         if (shortDescription?.Length > 600) return (null, new("validation", "Mô tả ngắn tối đa 600 ký tự."));
+        var calendarNote = request.CalendarNote is null ? room.CalendarNote : Clean(request.CalendarNote);
+        if (calendarNote?.Length > 120) return (null, new("validation", "Ghi chú trên lịch tối đa 120 ký tự."));
 
         var slug = CreateSlug(string.IsNullOrWhiteSpace(request.Slug) ? name : request.Slug!);
         if (string.IsNullOrWhiteSpace(slug)) slug = code.ToLowerInvariant();
@@ -130,6 +132,7 @@ public sealed class RoomContentService(AppDbContext db, IRoomImageStorage imageS
         room.Capacity = capacity;
         room.Slug = slug;
         room.ShortDescription = shortDescription;
+        room.CalendarNote = calendarNote;
         room.DescriptionHtml = string.IsNullOrWhiteSpace(request.DescriptionHtml) ? null : SanitizeDescription(request.DescriptionHtml);
         room.GuestGuideHtml = string.IsNullOrWhiteSpace(request.GuestGuideHtml) ? null : SanitizeDescription(request.GuestGuideHtml);
         room.IsPublished = request.IsPublished;
@@ -379,7 +382,8 @@ public sealed class RoomContentService(AppDbContext db, IRoomImageStorage imageS
         room.Amenities.Where(x => x.Amenity.IsActive).Select(x => x.Amenity.Name).OrderBy(x => x).ToList(),
         room.Tags.Where(x => x.RoomTag.IsActive).Select(x => x.RoomTag.Name).OrderBy(x => x).ToList(),
         room.Highlights.OrderBy(x => x.SortOrder).Select(x => x.Text).ToList(),
-        room.Images.OrderBy(x => x.SortOrder).Select(ToImageDto).ToList());
+        room.Images.OrderBy(x => x.SortOrder).Select(ToImageDto).ToList(),
+        room.CalendarNote);
 
     private static AmenityPresetDto ToPresetDto(AmenityPreset preset) => new(
         preset.Id,

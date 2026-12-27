@@ -56,6 +56,11 @@
                         <textarea id="room-content-short" v-model.trim="form.shortDescription" maxlength="600" rows="3" placeholder="Ví dụ: Không gian tone xanh riêng tư, phù hợp cho cặp đôi cần một buổi nghỉ ngắn và thư giãn."></textarea>
                         <small class="field-help">{{ (form.shortDescription || '').length }}/600 ký tự</small>
                     </div>
+                    <div class="field">
+                        <label for="room-content-calendar-note">Ghi chú trên lịch đặt phòng</label>
+                        <input id="room-content-calendar-note" v-model.trim="form.calendarNote" maxlength="120" autocomplete="off" placeholder="Ví dụ: Có bồn tắm và bếp" />
+                        <small class="field-help">Hiện dưới tên phòng và giá trên lịch phòng ở trang chủ. Để trống nếu không cần. {{ (form.calendarNote || '').length }}/120 ký tự</small>
+                    </div>
                 </div>
             </section>
 
