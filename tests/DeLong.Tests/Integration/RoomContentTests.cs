@@ -66,6 +66,7 @@ public sealed class RoomContentTests
             Capacity = 3,
             Slug = requestedSlug,
             ShortDescription = "Không gian riêng tư cho hai người.",
+            CalendarNote = "  Có bồn tắm và bếp  ",
             DescriptionHtml = "<h2>Không gian</h2><p>Yên tĩnh <strong>và riêng tư</strong>.</p><img class=\"room-image-size-50 room-image-align-right\" src=\"/uploads/rooms/a/b/large.webp\" alt=\"Phòng\"><iframe class=\"ql-video\" src=\"https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ\"></iframe><iframe src=\"https://evil.example/embed/x\"></iframe><script>alert('x')</script>",
             GuestGuideHtml = "<h2>Check-in</h2><ol><li>Nhận chìa khóa tại quầy.</li></ol><script>alert('guide')</script>",
             IsPublished = true,
@@ -80,6 +81,7 @@ public sealed class RoomContentTests
         Assert.Equal(editedName, updated.Name);
         Assert.Equal(3, updated.Capacity);
         Assert.Equal(expectedSlug, updated.Slug);
+        Assert.Equal("Có bồn tắm và bếp", updated.CalendarNote);
         Assert.True(updated.IsPublished);
         Assert.DoesNotContain("<script", updated.DescriptionHtml, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("evil.example", updated.DescriptionHtml, StringComparison.OrdinalIgnoreCase);
@@ -106,7 +108,7 @@ public sealed class RoomContentTests
 
         var publicService = new PublicRoomContentService(db);
         var catalog = await publicService.GetCatalogAsync();
-        Assert.Contains(catalog.Rooms, x => x.Id == room.Id && x.Slug == expectedSlug && x.Name == editedName && x.Capacity == 3);
+        Assert.Contains(catalog.Rooms, x => x.Id == room.Id && x.Slug == expectedSlug && x.Name == editedName && x.Capacity == 3 && x.CalendarNote == "Có bồn tắm và bếp");
 
         var (hidden, hideError) = await service.UpdateAsync(property.Id, room.Id, new UpdateRoomContentRequest
         {
@@ -124,6 +126,28 @@ public sealed class RoomContentTests
         Assert.Equal(editedCode, hidden.Code);
         Assert.Equal(editedName, hidden.Name);
         Assert.Equal(3, hidden.Capacity);
+        // Older editors (SEO page, contextual editor) do not send CalendarNote: the note must survive their saves.
+        Assert.Equal("Có bồn tắm và bếp", hidden.CalendarNote);
+
+        var (cleared, clearError) = await service.UpdateAsync(property.Id, room.Id, new UpdateRoomContentRequest
+        {
+            Slug = hidden.Slug,
+            CalendarNote = "",
+            IsPublished = false,
+            Amenities = hidden.Amenities,
+            Tags = hidden.Tags,
+            Highlights = hidden.Highlights
+        });
+        Assert.Null(clearError);
+        Assert.Null(cleared!.CalendarNote);
+
+        var (_, tooLongError) = await service.UpdateAsync(property.Id, room.Id, new UpdateRoomContentRequest
+        {
+            Slug = hidden.Slug,
+            CalendarNote = new string('a', 121),
+            IsPublished = false
+        });
+        Assert.NotNull(tooLongError);
 
         var hiddenCatalog = await publicService.GetCatalogAsync();
         Assert.DoesNotContain(hiddenCatalog.Rooms, x => x.Id == room.Id);

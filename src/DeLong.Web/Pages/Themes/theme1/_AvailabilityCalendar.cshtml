@@ -35,6 +35,7 @@
         siteSlug = item.PropertySiteSlug,
         propertyId = item.PropertyId,
         fromPrice = item.Room.QuickFromPrice,
+        note = item.Room.CalendarNote,
         coverImageUrl = item.Room.CoverCardUrl,
         photos = item.Room.GalleryCardUrls ?? [],
         bookingUrl = PublicUrlBuilder.Booking(item.PropertySiteSlug, room: item.Room.Code)

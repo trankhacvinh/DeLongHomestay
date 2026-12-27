@@ -4522,6 +4522,11 @@ namespace DeLong.Web.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("booking_locked_by_user_id");
 
+                    b.Property<string>("CalendarNote")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("calendar_note");
+
                     b.Property<int>("Capacity")
                         .HasColumnType("integer")
                         .HasColumnName("capacity");

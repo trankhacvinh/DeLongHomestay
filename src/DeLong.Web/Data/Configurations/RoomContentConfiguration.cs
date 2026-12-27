@@ -11,6 +11,7 @@ public sealed class RoomContentRoomConfiguration : IEntityTypeConfiguration<Room
         entity.HasIndex(x => new { x.PropertyId, x.Slug }).IsUnique();
         entity.Property(x => x.Slug).HasMaxLength(180);
         entity.Property(x => x.ShortDescription).HasMaxLength(600);
+        entity.Property(x => x.CalendarNote).HasMaxLength(120);
         entity.Property(x => x.DescriptionHtml).HasColumnType("text");
         entity.Property(x => x.GuestGuideHtml).HasColumnType("text");
     }

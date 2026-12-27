@@ -34,7 +34,8 @@ public sealed record RoomContentDto(
     IReadOnlyList<string> Amenities,
     IReadOnlyList<string> Tags,
     IReadOnlyList<string> Highlights,
-    IReadOnlyList<RoomImageDto> Images);
+    IReadOnlyList<RoomImageDto> Images,
+    string? CalendarNote = null);
 
 public sealed class UpdateRoomContentRequest
 {
@@ -43,6 +44,8 @@ public sealed class UpdateRoomContentRequest
     public int? Capacity { get; init; }
     public string? Slug { get; init; }
     public string? ShortDescription { get; init; }
+    /// <summary>null = keep the current note (older clients do not send it); "" clears it.</summary>
+    public string? CalendarNote { get; init; }
     public string? DescriptionHtml { get; init; }
     public string? GuestGuideHtml { get; init; }
     public bool IsPublished { get; init; }
