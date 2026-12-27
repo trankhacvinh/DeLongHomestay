@@ -530,9 +530,12 @@
                         cell.appendChild(frame);
                     }
                     const label = element('span');
-                    label.appendChild(element('strong', null, room.name));
+                    // Name and "từ …đ" share one line; the price wraps under the name only when the column is too narrow.
+                    const title = element('div', 'public-v2-head-title');
+                    title.appendChild(element('strong', null, room.name));
+                    if (!room.isBookingLocked && Number(room.fromPrice) > 0) title.appendChild(element('b', 'public-v2-head-price', `từ ${money(room.fromPrice)}`));
+                    label.appendChild(title);
                     if (room.isBookingLocked) label.appendChild(element('small', null, 'Tạm ngừng nhận đặt phòng'));
-                    else if (Number(room.fromPrice) > 0) label.appendChild(element('small', null, `từ ${money(room.fromPrice)}`));
                     const note = String(room.note || '').trim();
                     if (note) {
                         const noteEl = element('small', 'public-v2-head-note', note);
