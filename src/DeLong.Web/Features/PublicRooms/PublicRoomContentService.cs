@@ -108,7 +108,7 @@ public sealed class PublicRoomContentService(AppDbContext db, IFusionCache? fusi
                 PropertyCode = x.Property.Code,
                 Tags = x.Tags.Where(t => t.RoomTag.IsActive).Select(t => t.RoomTag.Name).OrderBy(t => t).ToList(),
                 Cover = x.Images.OrderByDescending(i => i.IsCover).ThenBy(i => i.SortOrder)
-                    .Select(i => new { i.CardPath, i.FocalX, i.FocalY }).FirstOrDefault(),
+                    .Select(i => new { i.CardPath, i.FocalX, i.FocalY, i.Width, i.Height }).FirstOrDefault(),
                 Gallery = x.Images.OrderByDescending(i => i.IsCover).ThenBy(i => i.SortOrder).ThenBy(i => i.Id)
                     .Select(i => new { i.CardPath, i.LargePath, i.FocalX, i.FocalY }).ToList(),
                 Rates = x.Rates.Where(r => r.IsActive && r.Price > 0).OrderBy(r => r.SortOrder)
@@ -144,7 +144,8 @@ public sealed class PublicRoomContentService(AppDbContext db, IFusionCache? fusi
                 x.Gallery.Select(i => string.IsNullOrWhiteSpace(i.LargePath)
                         ? MediaUrlVersioner.WithCropVersion(i.CardPath, i.FocalX, i.FocalY)!
                         : MediaUrlVersioner.WithCropVersion(i.LargePath, i.FocalX, i.FocalY)!)
-                    .Where(url => !string.IsNullOrWhiteSpace(url)).Distinct().ToList(), x.IsBookingLocked, x.PublicCalendarMobileAllRooms, x.PublicCalendarDayRolloverMinutes, x.CalendarNote);
+                    .Where(url => !string.IsNullOrWhiteSpace(url)).Distinct().ToList(), x.IsBookingLocked, x.PublicCalendarMobileAllRooms, x.PublicCalendarDayRolloverMinutes, x.CalendarNote,
+                x.Cover?.Width ?? 0, x.Cover?.Height ?? 0);
         }).ToList();
 
         return new PublicRoomCatalogDto(result);
