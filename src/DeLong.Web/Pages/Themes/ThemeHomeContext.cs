@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -48,6 +49,29 @@ public sealed class ThemeHomeContext
     public ThemeSectionModel Editorial() => For(new PublicHomeSectionVm(Guid.Empty, EditorialType, EditorialType, "default", new JsonObject()));
 
     public static string Text(JsonObject content, string key, string fallback = "") => content[key]?.GetValue<string>() ?? fallback;
+
+    public sealed record HeroSlide(string Url, string Alt, int Focus);
+
+    /// <summary>
+    /// Photos the owner picked for a hero slideshow (Hero block, "slides": [{ url, alt, focus }]). Focus is the vertical
+    /// point (0 top – 100 bottom) kept in view when the frame crops the photo. Unusable entries are skipped.
+    /// </summary>
+    public static IReadOnlyList<HeroSlide> HeroSlides(JsonObject content)
+    {
+        var slides = new List<HeroSlide>();
+        foreach (var item in (content["slides"] as JsonArray ?? new JsonArray()).OfType<JsonObject>())
+        {
+            var url = item["url"]?.ToString().Trim() ?? string.Empty;
+            var isLocal = url.StartsWith('/') && !url.StartsWith("//", StringComparison.Ordinal);
+            if (!isLocal && !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) continue;
+            var focus = double.TryParse(item["focus"]?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var y) && double.IsFinite(y) ? y : 50;
+            slides.Add(new HeroSlide(url, item["alt"]?.ToString().Trim() ?? string.Empty, (int)Math.Clamp(focus, 0, 100)));
+            if (slides.Count == MaxHeroSlides) break;
+        }
+        return slides;
+    }
+
+    public const int MaxHeroSlides = 12;
 
     /// <summary>Visual-editor classes; only the legacy "Tùy chỉnh tự do" mode renders them.</summary>
     public string V(JsonObject content, string path, bool image = false) =>
