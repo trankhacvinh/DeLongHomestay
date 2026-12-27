@@ -159,6 +159,10 @@ html body.public-body[data-theme="theme7"] .t7-room-photo.public-room-art::befor
 html body.public-body[data-theme="theme7"] .t7-room-photo.public-room-art::after{content:none!important;display:none!important}
 .t7-room-photo img{width:100%;height:100%;object-fit:cover;display:block;transition:transform 1.4s cubic-bezier(.2,.7,.2,1)}
 .t7-room-photo:hover img{transform:scale(1.04)}
+/* Portrait poster covers: the frame takes the poster's own proportions, so no text is cut off. */
+.t7-room-photo.is-poster{aspect-ratio:auto}
+.t7-room-photo.is-poster img{height:auto}
+.t7-room-photo.is-poster:hover img{transform:none}
 .t7-room-body{padding:18px 8px 0;display:flex;flex-direction:column;gap:6px;flex:1;text-align:center}
 .t7-room-body h3{margin:0;font:500 1.38rem/1.25 var(--t7-serif)}
 .t7-room-body h3 a{color:var(--t7-ink);text-decoration:none}

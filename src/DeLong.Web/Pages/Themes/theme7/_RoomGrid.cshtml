@@ -36,9 +36,15 @@
             {
                 var room = item.Room;
                 var roomUrl = PublicUrlBuilder.Room(item.PropertySiteSlug, room.Slug);
+                // Portrait covers are posters with text: show the whole picture instead of the 4:3 card crop.
+                var posterUrl = room.CoverHeight > room.CoverWidth && room.CoverWidth > 0 ? room.GalleryLargeUrls?.FirstOrDefault() : null;
                 <li class="t7-room" style="@RoomTone(room.Id)" data-t7-reveal data-room-lightbox="@ThemeHomeContext.RoomPhotos(room)" data-room-lightbox-title="@room.Name">
-                    <a class="t7-room-photo public-room-art" href="@roomUrl" aria-label="Xem @room.Name">
-                        @if (!string.IsNullOrWhiteSpace(room.CoverCardUrl))
+                    <a class="t7-room-photo public-room-art @(posterUrl is null ? null : "is-poster")" href="@roomUrl" aria-label="Xem @room.Name">
+                        @if (posterUrl is not null)
+                        {
+                            <img src="@posterUrl" alt="@room.Name" width="@room.CoverWidth" height="@room.CoverHeight" loading="lazy" decoding="async" />
+                        }
+                        else if (!string.IsNullOrWhiteSpace(room.CoverCardUrl))
                         {
                             <img src="@room.CoverCardUrl" alt="@room.Name" width="600" height="760" loading="lazy" decoding="async" />
                         }
