@@ -132,7 +132,7 @@
  .public-v2-viewport.is-multi .public-v2-grid-head,.public-v2-viewport.is-multi .public-v2-grid-row{width:100%;min-width:100%}
  .public-v2-viewport.is-multi .public-v2-date-column{position:sticky;left:0;z-index:3;background:#fff}
  .public-v2-viewport.is-multi .public-v2-grid-head .public-v2-date-column{z-index:6}
- .public-v2-viewport.is-multi .public-v2-head-room span strong{font-size:11px}
+ .public-v2-viewport.is-multi .public-v2-head-room span strong{font-size:13px}
  .public-v2-viewport.is-multi .public-v2-slot-bar{font-size:9px}
 }
 
@@ -257,7 +257,10 @@ html.public-stay-sheet-open{overflow:hidden}
 /* 2026-12 room head: name + price on one line, then the per-room note ("Có bồn tắm và bếp") from Admin → Phòng → Nội dung. */
 .public-v2-head-room .public-v2-head-title{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:6px;row-gap:0;min-width:0}
 .public-v2-head-room .public-v2-head-title strong{min-width:0;max-width:100%}
-.public-v2-head-room .public-v2-head-price{flex:none;color:#b4531f;font-size:12px;font-weight:800;white-space:nowrap}
-.public-v2-head-room span small.public-v2-head-note{margin-top:2px;color:#1f5f4a;font-size:11.5px;font-weight:700;line-height:1.3;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.public-v2-viewport.is-multi .public-v2-head-room .public-v2-head-price{font-size:10px}
-.public-v2-viewport.is-multi .public-v2-head-room span small.public-v2-head-note{-webkit-line-clamp:1;font-size:10px}
+.public-v2-head-room .public-v2-head-price{flex:none;color:#b4531f;font-size:13.5px;font-weight:800;white-space:nowrap}
+.public-v2-head-room span small.public-v2-head-note{margin-top:2px;color:#1f5f4a;font-size:13.5px;font-weight:700;line-height:1.3;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.public-v2-viewport.is-multi .public-v2-head-room .public-v2-head-price{font-size:12.5px}
+.public-v2-viewport.is-multi .public-v2-head-room span small.public-v2-head-note{font-size:12.5px}
+/* Branch name follows horizontal scrolling: the label must be narrower than its cell for position:sticky to move it. */
+.public-v2-grid-head>.public-v2-head-branch{display:flex;align-items:center;justify-content:flex-start;overflow:clip}
+.public-v2-grid-head>.public-v2-head-branch strong{display:inline-block;width:max-content;max-width:none}
