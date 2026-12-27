@@ -27,6 +27,7 @@
     var primaryUrl = Text(block.Content, "primaryUrl", "/booking");
     var secondaryText = Text(block.Content, "secondaryText", "Xem các phòng");
     var secondaryUrl = Text(block.Content, "secondaryUrl", "#t7-rooms");
+    var slides = ThemeHomeContext.HeroSlides(block.Content);
     var imageUrl = Text(block.Content, "imageUrl");
     if (string.IsNullOrWhiteSpace(imageUrl))
         imageUrl = Page.GlobalCatalog.Properties.Select(x => x.CoverCardUrl).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))
@@ -51,7 +52,26 @@
         <figure class="t7-window">
             <span class="t7-lamp" aria-hidden="true"><i></i><b></b><em></em></span>
             <div class="t7-window-frame">
-                @if (!string.IsNullOrWhiteSpace(imageUrl))
+                @if (slides.Count > 0)
+                {
+                    @* Only the first photo is in the page; theme.js fetches each next one shortly before it is shown. *@
+                    <div class="t7-slides" data-t7-slides>
+                        @for (var i = 0; i < slides.Count; i++)
+                        {
+                            var slide = slides[i];
+                            var alt = string.IsNullOrWhiteSpace(slide.Alt) ? $"Không gian tại {siteName}" : slide.Alt;
+                            if (i == 0)
+                            {
+                                <img class="is-on" src="@slide.Url" alt="@alt" style="object-position:50% @(slide.Focus)%" fetchpriority="high" decoding="async" />
+                            }
+                            else
+                            {
+                                <img data-src="@slide.Url" alt="@alt" style="object-position:50% @(slide.Focus)%" decoding="async" aria-hidden="true" />
+                            }
+                        }
+                    </div>
+                }
+                else if (!string.IsNullOrWhiteSpace(imageUrl))
                 {
                     <img src="@imageUrl" alt="Không gian tại @siteName" fetchpriority="high" decoding="async" />
                 }
@@ -60,6 +80,15 @@
                     @await Html.PartialAsync("/Pages/Themes/theme7/_RoomSketch.cshtml")
                 }
             </div>
+            @if (slides.Count > 1)
+            {
+                <div class="t7-slide-dots" data-t7-dots hidden>
+                    @for (var i = 0; i < slides.Count; i++)
+                    {
+                        <button type="button" aria-label="Xem ảnh @(i + 1) trên @slides.Count" aria-current="@(i == 0 ? "true" : "false")"></button>
+                    }
+                </div>
+            }
         </figure>
     </div>
 </section>

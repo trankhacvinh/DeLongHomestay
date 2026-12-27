@@ -15,6 +15,19 @@ public sealed class ThemeCatalogTests
 
     [Fact]
     [Trait("Category", "Unit")]
+    public void Hero_slides_keep_order_and_skip_unusable_entries()
+    {
+        var content = (System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse("""
+            {"slides":[{"url":"/uploads/a.webp","alt":"Cozy","focus":70},{"url":""},{"url":"javascript:alert(1)"},{"url":"//evil.example/x.webp"},"text",null,{"url":"https://cdn.example/b.webp","focus":250},{"url":"/uploads/c.webp","focus":"x"}]}
+            """)!;
+        var slides = DeLong.Web.Pages.Themes.ThemeHomeContext.HeroSlides(content);
+        Assert.Equal(new[] { "/uploads/a.webp", "https://cdn.example/b.webp", "/uploads/c.webp" }, slides.Select(x => x.Url));
+        Assert.Equal(new[] { 70, 100, 50 }, slides.Select(x => x.Focus));
+        Assert.Empty(DeLong.Web.Pages.Themes.ThemeHomeContext.HeroSlides(new()));
+    }
+
+    [Fact]
+    [Trait("Category", "Unit")]
     public void Theme_1_without_a_saved_layout_keeps_the_stored_blocks_exactly()
     {
         HomeSectionDto[] rows = [Row("Hero", 0, true), Row("Faq", 1, false), Row("RoomGrid", 2, true), Row("RichText", 3, true), Row("RichText", 4, true)];

@@ -16,7 +16,7 @@
         { value: 'Cta', label: 'Kêu gọi hành động' }
     ];
     function defaultContent(type) {
-        if (type === 'Hero') return { eyebrow: 'KHÔNG GIAN LƯU TRÚ', title: '', body: '', primaryText: 'Xem tất cả phòng', primaryUrl: '/rooms', secondaryText: 'Khám phá các cơ sở', secondaryUrl: '/#co-so', imageUrl: '', imageUrl2: '', imageUrl3: '' };
+        if (type === 'Hero') return { eyebrow: 'KHÔNG GIAN LƯU TRÚ', title: '', body: '', primaryText: 'Xem tất cả phòng', primaryUrl: '/rooms', secondaryText: 'Khám phá các cơ sở', secondaryUrl: '/#co-so', imageUrl: '', imageUrl2: '', imageUrl3: '', slides: [] };
         if (type === 'Faq') return { eyebrow: 'HỎI ĐÁP', title: 'Câu hỏi thường gặp', items: [{ question: '', answer: '' }] };
         if (type === 'BranchGrid') return { eyebrow: 'CƠ SỞ', title: 'Chọn nơi bạn muốn ghé', propertyIds: [] };
         if (type === 'RoomGrid') return { eyebrow: 'PHÒNG', title: 'Một vài lựa chọn đang mở', mode: 'all', limit: 6, propertyQuotas: {}, roomIds: [] };
@@ -64,7 +64,7 @@
             },
             includes(list, id) { return Array.isArray(list) && list.some(x => String(x) === String(id)); },
             toggleArray(key, id) { const list = Array.isArray(this.form.content[key]) ? [...this.form.content[key]] : []; const i = list.findIndex(x => String(x) === String(id)); if (i >= 0) list.splice(i, 1); else list.push(id); this.form.content[key] = list; },
-            normalizeContent(type, content) { const base = Object.assign(defaultContent(type), content || {}); if (type === 'BranchGrid' && !Array.isArray(base.propertyIds)) base.propertyIds = []; if (type === 'RoomGrid') { if (!Array.isArray(base.roomIds)) base.roomIds = []; if (!base.propertyQuotas || typeof base.propertyQuotas !== 'object' || Array.isArray(base.propertyQuotas)) base.propertyQuotas = {}; } if (type === 'Faq') { base.items = (Array.isArray(base.items) ? base.items : []).map(item => ({ question: String(item?.question || ''), answer: String(item?.answer || '') })); if (!base.items.length) base.items.push({ question: '', answer: '' }); } return base; },
+            normalizeContent(type, content) { const base = Object.assign(defaultContent(type), content || {}); if (type === 'Hero') base.slides = (Array.isArray(base.slides) ? base.slides : []).map(item => ({ url: String(item?.url || ''), alt: String(item?.alt || ''), focus: Number.isFinite(Number(item?.focus ?? 50)) ? Number(item?.focus ?? 50) : 50 })); if (type === 'BranchGrid' && !Array.isArray(base.propertyIds)) base.propertyIds = []; if (type === 'RoomGrid') { if (!Array.isArray(base.roomIds)) base.roomIds = []; if (!base.propertyQuotas || typeof base.propertyQuotas !== 'object' || Array.isArray(base.propertyQuotas)) base.propertyQuotas = {}; } if (type === 'Faq') { base.items = (Array.isArray(base.items) ? base.items : []).map(item => ({ question: String(item?.question || ''), answer: String(item?.answer || '') })); if (!base.items.length) base.items.push({ question: '', answer: '' }); } return base; },
             addFaqItem() { this.form.content.items.push({ question: '', answer: '' }); },
             removeFaqItem(index) { this.form.content.items.splice(index, 1); if (!this.form.content.items.length) this.form.content.items.push({ question: '', answer: '' }); },
             moveFaqItem(index, offset) { const items = this.form.content.items; const target = index + offset; if (target < 0 || target >= items.length) return; const [item] = items.splice(index, 1); items.splice(target, 0, item); },
@@ -169,6 +169,25 @@
                 } catch (err) { this.notify(err.message || 'Không thể tải ảnh.', 'error'); }
                 finally { this.uploading = false; }
             },
+            async uploadHeroSlides(event) {
+                const room = 12 - this.form.content.slides.length;
+                const picked = Array.from(event.target.files || []); event.target.value = '';
+                const files = picked.slice(0, Math.max(0, room));
+                if (!files.length || this.uploading) return;
+                const slides = this.form.content.slides;
+                this.uploading = true;
+                try {
+                    for (const file of files) {
+                        const form = new FormData(); form.append('file', file);
+                        const asset = await DeLongApi.postForm('/api/admin/site/global/assets/section', form);
+                        slides.push({ url: asset.url, alt: '', focus: 50 });
+                    }
+                    this.notify(picked.length > files.length ? 'Slide tối đa 12 ảnh, các ảnh dư chưa được tải. Lưu khối để áp dụng.' : 'Đã tải ảnh. Lưu khối để áp dụng.');
+                } catch (err) { this.notify(err.message || 'Không thể tải ảnh.', 'error'); }
+                finally { this.uploading = false; }
+            },
+            removeHeroSlide(index) { this.form.content.slides.splice(index, 1); },
+            moveHeroSlide(index, offset) { const items = this.form.content.slides; const target = index + offset; if (target < 0 || target >= items.length) return; const [item] = items.splice(index, 1); items.splice(target, 0, item); },
             async applyHospitalityPreset() {
                 if (this.applyingPreset || this.saving) return;
                 if (!window.confirm('Áp dụng bố cục hospitality cho các khối hiện có? Nội dung chữ và ảnh được giữ nguyên; chỉ layout và thứ tự khối thay đổi.')) return;

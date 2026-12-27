@@ -125,6 +125,16 @@ html body.public-body[data-theme="theme7"] .public-main .public-section-head h2{
 .t7-window-frame{position:relative;aspect-ratio:5/6;border-radius:999px 999px 10px 10px;overflow:hidden;background:var(--t7-cream);
     box-shadow:0 0 0 10px var(--t7-wall),0 0 0 12px var(--t7-ink),0 40px 80px -40px color-mix(in srgb,var(--t7-deep) 70%,transparent)}
 .t7-window-frame img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(.9) sepia(.12)}
+/* Hero slideshow: photos are stacked and cross-fade; the one on show drifts slowly closer. */
+.t7-slides{position:absolute;inset:0}
+.t7-window-frame .t7-slides img{position:absolute;inset:0;opacity:0;transform:scale(1);filter:saturate(.96) sepia(.05);transition:opacity 1.6s ease,transform 0s linear 1.6s}
+.t7-window-frame .t7-slides img.is-on{opacity:1;z-index:1;transform:scale(1.06);transition:opacity 1.6s ease,transform 8s linear}
+.t7-slide-dots{display:flex;justify-content:center;gap:2px;margin-top:14px}
+.t7-slide-dots[hidden]{display:none}
+.t7-slide-dots button{display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;background:none;cursor:pointer}
+.t7-slide-dots button::before{content:"";width:7px;height:7px;border-radius:99px;background:var(--t7-ink);opacity:.28;transition:width .5s ease,opacity .5s ease}
+.t7-slide-dots button[aria-current="true"]::before{width:20px;opacity:.8}
+.t7-slide-dots button:focus-visible{outline:2px solid var(--t7-ink);outline-offset:-2px;border-radius:6px}
 .t7-window .t7-lamp{top:-120px;left:calc(56% - 38px);--cord:150px}
 .t7-window .t7-lamp i{top:-80px;height:calc(80px + var(--cord))}
 
@@ -219,4 +229,6 @@ html body.public-body[data-theme="theme7"] .t7-room-photo.public-room-art::after
     .t7-branch,.t7-lamp em{animation:none}
     .t7-wait{opacity:1;transform:none;filter:none}
     .t7-room,.t7-room-photo img,.t7-btn{transition:none}
+    .t7-window-frame .t7-slides img,.t7-window-frame .t7-slides img.is-on{transform:none;transition:none}
+    .t7-slide-dots button::before{transition:none}
 }
