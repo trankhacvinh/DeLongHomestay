@@ -46,6 +46,9 @@
         <button id="settings-tab-residence" type="button" role="tab" v-bind:aria-selected="activeTab === 'residence'" aria-controls="settings-panel-residence" v-bind:class="{ active: activeTab === 'residence' }" v-on:click="selectTab('residence')">
             <svg aria-hidden="true"><use href="#i-external" /></svg><span>Lưu trú</span>
         </button>
+        <button id="settings-tab-messenger" type="button" role="tab" v-bind:aria-selected="activeTab === 'messenger'" aria-controls="settings-panel-messenger" v-bind:class="{ active: activeTab === 'messenger' }" v-on:click="selectTab('messenger')">
+            <svg aria-hidden="true"><use href="#i-sparkles" /></svg><span>Messenger</span>
+        </button>
     </nav>
 
     <div id="settings-panel-rooms" class="settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-rooms" v-show="activeTab === 'rooms'">
@@ -196,6 +199,25 @@
     </section>
 
     <div id="settings-panel-booking" class="settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-booking" v-show="activeTab === 'booking'" data-booking-policy-tab></div>
+
+    <section id="settings-panel-messenger" class="panel notification-settings-panel settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-messenger" v-show="activeTab === 'messenger'">
+        <div class="panel-head"><div><h2>Chatbot Facebook Messenger</h2><p class="small muted">Bot dùng chung trợ lý AI khách hàng của website để trả lời tin nhắn Fanpage: tư vấn phòng, xem phòng trống và giá, tra cứu booking, gửi link đặt phòng điền sẵn. Khi nhân viên trả lời tay trong hộp thư Fanpage, bot tự im với khách đó.</p></div></div>
+        <div class="panel-body">
+            <p class="small" v-if="!messenger.publicAiEnabled"><strong>Chưa bật Trợ lý AI khách hàng cho cơ sở này.</strong> Bot sẽ chuyển mọi tin nhắn cho nhân viên cho tới khi bật trong mục AI.</p>
+            <p class="small muted" v-if="messenger.sharedWithBranches.length">Fanpage này cũng phục vụ: {{ messenger.sharedWithBranches.join(', ') }}. Bot sẽ hỏi khách muốn chi nhánh nào.</p>
+            <div class="notification-settings-grid">
+                <label class="check-row full"><input type="checkbox" v-model="messenger.enabled" /> <span><strong>Bật chatbot cho cơ sở này</strong><small>Nhiều chi nhánh dùng chung một Fanpage thì nhập cùng ID Fanpage ở mỗi chi nhánh; App secret và token chỉ cần nhập ở một chi nhánh.</small></span></label>
+                <div class="field"><label for="messenger-page-id">ID Fanpage</label><input id="messenger-page-id" inputmode="numeric" maxlength="40" v-model.trim="messenger.pageId" /></div>
+                <div class="field"><label for="messenger-app-id">App ID (Meta for Developers)</label><input id="messenger-app-id" inputmode="numeric" maxlength="40" v-model.trim="messenger.appId" /></div>
+                <div class="field"><label for="messenger-app-secret">App secret</label><input id="messenger-app-secret" type="password" autocomplete="off" maxlength="200" v-model.trim="messenger.appSecret" v-bind:placeholder="messenger.appSecretConfigured ? 'Đã lưu, để trống nếu không đổi' : ''" /></div>
+                <div class="field"><label for="messenger-page-token">Page access token</label><input id="messenger-page-token" type="password" autocomplete="off" maxlength="1000" v-model.trim="messenger.pageAccessToken" v-bind:placeholder="messenger.pageAccessTokenConfigured ? 'Đã lưu, để trống nếu không đổi' : ''" /></div>
+                <div class="field"><label for="messenger-pause">Bot im sau khi nhân viên trả lời (giờ)</label><input id="messenger-pause" type="number" min="1" max="168" v-model.number="messenger.pauseHours" /></div>
+                <div class="field full"><label for="messenger-welcome">Lời chào đầu cuộc trò chuyện</label><textarea id="messenger-welcome" rows="3" maxlength="600" v-model="messenger.welcomeText" v-bind:placeholder="messenger.defaultWelcomeText"></textarea><small>Để trống sẽ dùng lời chào mặc định. Nên giữ câu báo đây là trợ lý tự động.</small></div>
+                <div class="field full" v-if="messenger.verifyToken"><label>Dán vào mục Webhooks của app Facebook</label><small>Callback URL: <code>{{ messengerWebhookUrl }}</code><br />Verify token: <code>{{ messenger.verifyToken }}</code><br />Đăng ký các trường: messages, messaging_postbacks, message_echoes.</small></div>
+            </div>
+            <div class="notification-settings-actions"><button class="btn btn-primary" type="button" v-bind:disabled="savingMessenger" v-on:click="saveMessengerSettings">{{ savingMessenger ? 'Đang lưu...' : 'Lưu cấu hình Messenger' }}</button></div>
+        </div>
+    </section>
 
     <section id="settings-panel-residence" class="panel notification-settings-panel settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-residence" v-show="activeTab === 'residence'">
         <div class="panel-head"><div><h2>Link khai báo lưu trú</h2><p class="small muted">Mục "Lưu trú" trong menu admin (dưới Tổng quan) mở link này ở tab mới. Mỗi cơ sở lưu link riêng. Để trống rồi lưu sẽ dùng lại link mặc định.</p></div></div>

@@ -87,6 +87,8 @@ public sealed class AppDbContext
     public DbSet<AiConversationSummary> AiConversationSummaries => Set<AiConversationSummary>();
     public DbSet<AiToolExecutionLog> AiToolExecutionLogs => Set<AiToolExecutionLog>();
     public DbSet<AiBookingDraft> AiBookingDrafts => Set<AiBookingDraft>();
+    public DbSet<PropertyMessengerSettings> PropertyMessengerSettings => Set<PropertyMessengerSettings>();
+    public DbSet<MessengerConversation> MessengerConversations => Set<MessengerConversation>();
     public DbSet<AiUsageReservation> AiUsageReservations => Set<AiUsageReservation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -560,6 +562,30 @@ public sealed class AppDbContext
             entity.ToTable(table => table.HasCheckConstraint("ck_property_pay2s_settings_settlement_grace", "settlement_grace_minutes BETWEEN 0 AND 15"));
         });
 
+        modelBuilder.Entity<PropertyMessengerSettings>(entity =>
+        {
+            entity.HasIndex(x => x.PropertyId).IsUnique();
+            entity.HasIndex(x => x.PageId);
+            entity.HasOne<Property>().WithOne().HasForeignKey<PropertyMessengerSettings>(x => x.PropertyId).OnDelete(DeleteBehavior.Cascade);
+            entity.Property(x => x.PageId).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.AppId).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.AppSecretProtected).HasMaxLength(2000).IsRequired();
+            entity.Property(x => x.PageAccessTokenProtected).HasMaxLength(4000).IsRequired();
+            entity.Property(x => x.VerifyToken).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.WelcomeText).HasMaxLength(600).IsRequired();
+        });
+        modelBuilder.Entity<MessengerConversation>(entity =>
+        {
+            entity.HasIndex(x => new { x.PageId, x.Psid }).IsUnique();
+            entity.HasIndex(x => x.BotPausedUntilUtc);
+            entity.Property(x => x.PageId).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.Psid).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.DraftToken).HasMaxLength(200);
+            entity.Property(x => x.PendingText).HasMaxLength(1000);
+            entity.Property(x => x.LastInboundMid).HasMaxLength(200);
+            entity.Property(x => x.PauseReason).HasMaxLength(40);
+            entity.HasOne<Property>().WithMany().HasForeignKey(x => x.PropertyId).OnDelete(DeleteBehavior.SetNull);
+        });
         modelBuilder.Entity<PropertySePaySettings>(entity =>
         {
             entity.HasIndex(x => x.PropertyId).IsUnique();

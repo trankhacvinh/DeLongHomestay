@@ -8,6 +8,7 @@ using DeLong.Web.Features.Housekeeping;
 using DeLong.Web.Features.Rooms;
 using DeLong.Web.Features.CustomerAccounts;
 using DeLong.Web.Features.Payments;
+using DeLong.Web.Features.Messenger;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -23,6 +24,7 @@ public sealed class IndexModel(
     Pay2SSettingsService pay2SSettingsService,
     SePaySettingsService sePaySettingsService,
     CurrentPropertyService currentPropertyService,
+    MessengerSettingsService messengerSettingsService,
     StoragePaths storagePaths) : PageModel
 {
     public Guid PropertyId { get; private set; }
@@ -55,6 +57,7 @@ public sealed class IndexModel(
                 ,sePaySettings = await sePaySettingsService.GetAsync(PropertyId, cancellationToken)
                 ,sePayBranches
                 ,residenceDeclarationLink = await new ResidenceDeclarationLinkStore(storagePaths).GetAsync(PropertyId, cancellationToken)
+                ,messengerSettings = await messengerSettingsService.GetAsync(PropertyId, cancellationToken)
             },
             new JsonSerializerOptions(JsonSerializerDefaults.Web));
         return Page();
