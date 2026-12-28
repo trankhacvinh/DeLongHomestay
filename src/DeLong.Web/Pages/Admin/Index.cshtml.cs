@@ -37,7 +37,7 @@ public sealed class IndexModel(
 {
     public Guid PropertyId { get; private set; }
     public string WorkingPropertyName { get; private set; } = string.Empty;
-    public string PropertyName { get; private set; } = "De Long Homestay";
+    public string PropertyName { get; private set; } = string.Empty;
     public string Scope { get; private set; } = string.Empty;
     public bool IsAllScope { get; private set; }
     public IReadOnlyList<CurrentPropertyDto> Properties { get; private set; } = [];

@@ -43,6 +43,15 @@ public sealed class PublicBrandingSourceTests
     }
 
     [Fact]
+    public void Sign_in_layout_uses_the_resolved_brand()
+    {
+        var source = Read("Pages/Shared/_AuthLayout.cshtml");
+        Assert.DoesNotContain("De Long", source, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(">DL<", source, StringComparison.Ordinal);
+        Assert.Contains("<strong>@authSiteName</strong>", source);
+    }
+
+    [Fact]
     public void Admin_sidebar_prefers_the_working_property_over_global_branding()
     {
         var source = Read("Pages/Shared/_AdminLayout.cshtml");
